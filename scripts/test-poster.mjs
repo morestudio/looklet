@@ -1730,6 +1730,37 @@ test('font colour per part (30 Nov): stored with the graphic, only known parts a
   });
 });
 
+test('keep the stage picture without AI (30 Nov): saved like a poster result, no AI call, no tokens', async () => {
+  const { app, calls, saved, usage } = setup();
+  const p = app('lib/poster.ts');
+  const { POST } = app('app/api/poster/keep/route.ts');
+  const tpl = p.templateOf('notecard');
+  const place = { x: 0.5, y: 0.2, w: 0.9, size: 1, align: 'center' };
+  const graphic = { template: 'notecard', place, items: {}, palette: 'sky', texts: p.sampleTexts(tpl) };
+  const ok = { aspect: '4:5', image: await jpeg(800, 1000), key: '4:5|kept|kept|0.10,0.05,0.80,0.15', graphic };
+  const res = await POST(ok);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.src, '/api/files/results/poster-test.jpg');
+  assert.equal(calls.length, 0, 'no AI call');
+  assert.equal(usage.length, 0, 'no tokens counted');
+  const m = saved[0].meta;
+  assert.equal(saved[0].mime, 'image/jpeg');
+  assert.equal(saved[0].where.area, 'results');
+  assert.equal(m.page, 'poster');
+  assert.equal(m.posterKept, true, 'marked: the graphic can move without the AI-space note');
+  assert.equal(m.posterLayout, ok.key);
+  assert.equal(JSON.parse(m.posterGraphic).palette, 'sky', 'the graphic sticks to the kept picture');
+  // bad input never saves
+  assert.equal((await POST({ ...ok, aspect: '7:3' })).status, 400);
+  assert.equal((await POST({ ...ok, image: await png(800, 1000) })).status, 400, 'JPEG only');
+  assert.equal((await POST({ ...ok, image: await jpeg(800, 800) })).status, 400, 'must match the poster size');
+  assert.equal((await POST({ ...ok, image: 'not base64!' })).status, 400);
+  assert.equal(saved.length, 1);
+  const customer = setup({ customer: true });
+  assert.equal((await customer.app('app/api/poster/keep/route.ts').POST(ok)).status, 403, 'poster accounts only');
+  assert.equal(customer.saved.length, 0);
+});
+
 test('poster access (27 Nov): superadmin, Tae Morestudio and Buzz pet food only', () => {
   const { app } = setup();
   const { canUsePoster } = app('lib/account.ts');

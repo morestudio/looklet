@@ -144,6 +144,50 @@ export function cutCanvas(work: Work, mask: Mask): HTMLCanvasElement | null {
   return out;
 }
 
+// ตัวหลักที่ตัดแล้วเต็มความละเอียดของรูปเดิม (เก็บภาพบนเวทีไว้โดยไม่ใช้ AI, ผู้ใช้ 30 พ.ย.): mask เดิม (รูปย่อ WORK_SIZE)
+// ขยายขึ้นวางบนรูปเต็ม ครอปกรอบเดียวกับ cutCanvas (สัดส่วนเท่ากัน วางแทนกันได้) · ด้านยาวไม่เกิน maxSide · ไม่เหลืออะไร = null
+export function cutFull(img: HTMLImageElement, work: Work, mask: Mask, maxSide = 2400): HTMLCanvasElement | null {
+  const { w, h } = work;
+  let x0 = w,
+    y0 = h,
+    x1 = -1,
+    y1 = -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (mask[y * w + x] > 0.1) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  if (x1 < 0) return null;
+  const pad = Math.round(Math.max(w, h) * 0.02);
+  x0 = Math.max(0, x0 - pad);
+  y0 = Math.max(0, y0 - pad);
+  x1 = Math.min(w - 1, x1 + pad);
+  y1 = Math.min(h - 1, y1 + pad);
+  const m = document.createElement('canvas');
+  m.width = w;
+  m.height = h;
+  const mctx = m.getContext('2d')!;
+  const alpha = mctx.createImageData(w, h);
+  for (let i = 0; i < mask.length; i++) alpha.data[i * 4 + 3] = Math.round(mask[i] * 255);
+  mctx.putImageData(alpha, 0, 0);
+  const k = img.naturalWidth / w; // รูปเต็ม / รูปย่อ
+  const cw = (x1 - x0 + 1) * k,
+    ch = (y1 - y0 + 1) * k;
+  const s = Math.min(1, maxSide / Math.max(cw, ch));
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(cw * s));
+  out.height = Math.max(1, Math.round(ch * s));
+  const ctx = out.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, x0 * k, y0 * k, cw, ch, 0, 0, out.width, out.height);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(m, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, out.width, out.height);
+  return out;
+}
+
 // ภาพในแผงด้านซ้าย: รูปเต็ม ส่วนที่ตัดออกมืดลง (เห็นว่าเลือกอะไรไว้)
 export function previewCanvas(work: Work, mask: Mask | null): HTMLCanvasElement {
   const out = document.createElement('canvas');
