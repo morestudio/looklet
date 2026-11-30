@@ -132,10 +132,13 @@ export const POST = post(
       scene?.kind === 'design' && graphic
         ? {
             // ชิ้นที่ผู้ใช้ลบไม่อยู่บนโปสเตอร์ -> คำของชิ้นนั้นไม่ใช้ออกแบบ
-            words: Object.entries(graphic.texts)
-              .filter(([id]) => !graphic.hidden?.includes(id as FieldId))
-              .map(([, t]) => t)
-              .filter((t): t is string => !!t?.trim()),
+            // + คำของชิ้นที่วางจากแบบอื่น (30 พ.ย.)
+            words: [
+              ...Object.entries(graphic.texts)
+                .filter(([id]) => !graphic.hidden?.includes(id as FieldId))
+                .map(([, t]) => t),
+              ...(graphic.extras ?? []).flatMap((e) => Object.values(e.texts)),
+            ].filter((t): t is string => !!t?.trim()),
             color: paletteOf(graphic.palette).accent,
           }
         : null;

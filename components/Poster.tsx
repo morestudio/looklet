@@ -64,6 +64,8 @@ import {
   arrangeSubjects,
   aspectRatio,
   generationKey,
+  isExtraId,
+  POSTER_EXTRAS_MAX,
   graphicOf,
   keyAspect,
   paletteOf,
@@ -87,6 +89,8 @@ import {
   type PosterLook,
   type PosterTemplate,
   type Rect,
+  type PartId,
+  type PosterExtra,
   type SectionId,
   type SubjectPlace,
   type ZoneId,
@@ -101,6 +105,7 @@ import {
   layoutImage,
   makeCanvas,
   onWhite,
+  partFields,
   planImage,
   posterSize,
   renderPoster,
@@ -186,7 +191,11 @@ const FONT_MAP: Record<PosterFontId, PosterFontSpec> = {
     displayNoItalic: true,
   },
 };
-const fontSpecOf = (d: Pick<PosterDoc, 'template' | 'font'>) => FONT_MAP[resolvedFontId(d)];
+// byId = ทุกชุด: ชิ้นที่วางจากแบบอื่นวาดด้วยฟอนต์ของแบบต้นทาง (30 พ.ย.)
+const fontSpecOf = (d: Pick<PosterDoc, 'template' | 'font'>): PosterFontSpec => ({
+  ...FONT_MAP[resolvedFontId(d)],
+  byId: FONT_MAP,
+});
 
 const STEPS = [
   { key: 'subject', label: 'ตัวหลัก', title: 'รูปสินค้า / อาหาร', Icon: IconBag },
@@ -303,11 +312,11 @@ const ALIGN_OPTIONS: { id: Align; name: string }[] = [
 type DragMode = 'move' | 'size' | 'left' | 'right';
 // ชิ้นข้อความ หรือตัวหลักที่ตัดแล้ว ('subject:<id ของรูป>' หลายรูปได้ 23 พ.ย.)
 type SubjectSel = `subject:${string}`;
-type Sel = SectionId | SubjectSel;
+type Sel = PartId | SubjectSel; // ชิ้นของแบบ / ชิ้นที่วางจากแบบอื่น (x:…) / ตัวหลัก
 const subjectSel = (id: string): SubjectSel => `subject:${id}`;
 const isSubjectSel = (s: Sel | null): s is SubjectSel => !!s && s.startsWith('subject:');
 type TextDrag = {
-  id: SectionId;
+  id: PartId;
   mode: DragMode;
   x: number;
   y: number;
@@ -327,7 +336,7 @@ type Drag =
       x: number;
       y: number;
       centre: { x: number; y: number }; // จุดกลางกรอบกลุ่มตอนเริ่มลาก (ดูดเข้ากลางโปสเตอร์)
-      texts: { id: SectionId; place: GraphicPlace }[];
+      texts: { id: PartId; place: GraphicPlace }[];
       subs: { id: string; start: SubjectPlace }[];
       lo: { x: number; y: number };
       hi: { x: number; y: number };
@@ -417,6 +426,19 @@ const clip = (r: Rect): Rect => {
 // ชื่อชิ้นในหน้าเว็บ (เส้นคั่นไม่มีช่องข้อความ)
 const sectionName = (tpl: PosterTemplate, id: SectionId) =>
   id === 'rule' ? 'เส้นคั่น' : (tpl.fields.find((f) => f.id === id)?.label ?? id);
+// ชิ้นที่วางจากแบบอื่น: ชื่อชิ้นในแบบต้นทาง + (วาง)
+const extraName = (e: PosterExtra) => `${sectionName(templateOf(e.template), e.section)} (วาง)`;
+const partName = (doc: PosterDoc, id: PartId) => {
+  if (!isExtraId(id)) return sectionName(templateOf(doc.template), id);
+  const e = doc.extras?.find((x) => x.id === id);
+  return e ? extraName(e) : 'ชิ้นที่วาง';
+};
+// ตำแหน่งของชิ้น (ชิ้นของแบบใน items · ชิ้นที่วางใน extras) แก้ทีละชิ้น
+const withPlace = (d: PosterDoc, id: PartId, place: GraphicPlace): PosterDoc =>
+  isExtraId(id)
+    ? { ...d, extras: (d.extras ?? []).map((e) => (e.id === id ? { ...e, place } : e)) }
+    : { ...d, items: { ...d.items, [id]: place } };
+const placeOf = (d: PosterDoc, id: PartId) => (isExtraId(id) ? d.extras?.find((e) => e.id === id)?.place : d.items[id]);
 const newId = () => Math.random().toString(36).slice(2, 8);
 // true หลังเปิดในเบราว์เซอร์ (server / ตอน hydrate = false) · วัดกราฟิก/ตรวจพื้นต้องใช้ canvas ซึ่ง server ไม่มี
 const noop = () => () => {};
@@ -432,6 +454,130 @@ const sameRatio = (img: HTMLImageElement, aspect: string) =>
 async function openPhoto(f: File): Promise<Photo> {
   const url = URL.createObjectURL(await toWebImage(f));
   return { url, img: await loadImg(url), id: newId() };
+}
+
+// เปิดดูแบบกราฟิกแบบเดียว เลือกชิ้นไปวางบนโปสเตอร์ที่ทำอยู่ (ผู้ใช้ 30 พ.ย. "a button to open just a template and copy some
+// component and paste it on my current canvas") · แสดงที่สัดส่วนของโปสเตอร์ สีหลักเดียวกัน ฟอนต์ของแบบนั้น คำตัวอย่าง
+// แตะชิ้น = เลือก/เลิกเลือก (หลายชิ้นได้) · คัดลอก = เก็บไว้วาง (ปุ่ม วางชิ้นที่คัดลอก ใต้ภาพ หรือ Ctrl/⌘+V) · วางเลย = คัดลอกแล้ววาง
+function PartPicker({
+  tpl,
+  aspect,
+  palette,
+  onClose,
+  onCopy,
+}: {
+  tpl: PosterTemplate;
+  aspect: string;
+  palette: string;
+  onClose: () => void;
+  onCopy: (sections: SectionId[], paste: boolean) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const cvRef = useRef<HTMLCanvasElement>(null);
+  const [picked, setPicked] = useState<SectionId[]>([]);
+  const doc = useMemo<PosterDoc>(
+    () => ({
+      ...START,
+      aspect,
+      template: tpl.id,
+      place: startPlace(tpl.zones[0], aspect),
+      palette,
+      texts: sampleTexts(tpl),
+    }),
+    [tpl, aspect, palette],
+  );
+  const items = useMemo(() => graphicItems(doc, fontSpecOf(doc)).filter((i) => !isExtraId(i.id)), [doc]);
+  useEffect(() => {
+    if (!ref.current?.open) ref.current?.showModal();
+  }, []);
+  useEffect(() => {
+    const cv = cvRef.current;
+    if (!cv) return;
+    const { w, h } = posterSize(aspect, 900);
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext('2d')!;
+    const pal = paletteOf(palette);
+    renderPoster(ctx, w, h, doc, { gradient: [pal.paper, '#d9d6cf'] }, fontSpecOf(doc), null);
+    const px = w / 70;
+    ctx.save();
+    for (const it of items) {
+      const on = picked.includes(it.id as SectionId);
+      const b = it.bounds;
+      const r = [b.x * w, b.y * h, b.w * w, b.h * h] as const;
+      ctx.setLineDash(on ? [] : [px * 0.5, px * 0.35]);
+      ctx.lineWidth = px * (on ? 0.45 : 0.22);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.strokeRect(...r);
+      ctx.lineWidth = px * (on ? 0.22 : 0.1);
+      ctx.strokeStyle = '#141414';
+      ctx.strokeRect(...r);
+      if (on) {
+        // ติ๊กหมึกมุมบนซ้ายของชิ้นที่เลือก (แบบเดียวกับการ์ดที่เลือก)
+        const d = px * 2.2;
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#141414';
+        ctx.beginPath();
+        ctx.arc(r[0] + d / 2, r[1] + d / 2, d / 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = px * 0.3;
+        ctx.beginPath();
+        ctx.moveTo(r[0] + d * 0.28, r[1] + d * 0.52);
+        ctx.lineTo(r[0] + d * 0.44, r[1] + d * 0.68);
+        ctx.lineTo(r[0] + d * 0.74, r[1] + d * 0.34);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  });
+  // แตะ = ชิ้นเล็กสุดที่อยู่ใต้นิ้ว (ชิ้นซ้อนกัน เลือกชิ้นเล็กก่อน)
+  function tap(e: PointerEvent<HTMLCanvasElement>) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width,
+      y = (e.clientY - r.top) / r.height;
+    const hit = items
+      .filter((i) => x >= i.bounds.x && x <= i.bounds.x + i.bounds.w && y >= i.bounds.y && y <= i.bounds.y + i.bounds.h)
+      .sort((a, b) => a.bounds.w * a.bounds.h - b.bounds.w * b.bounds.h)[0];
+    if (!hit) return;
+    const id = hit.id as SectionId;
+    setPicked((p) => (p.includes(id) ? p.filter((q) => q !== id) : [...p, id]));
+  }
+  const n = picked.length;
+  return (
+    <dialog ref={ref} className="poster-picker" onClose={onClose}>
+      <h2>{tpl.name}</h2>
+      <p className="sub">แตะชิ้นที่ต้องการ (เลือกได้หลายชิ้น) แล้วคัดลอกไปวางบนโปสเตอร์ของคุณ</p>
+      <canvas ref={cvRef} onPointerDown={tap} aria-label={`แบบ ${tpl.name} แตะชิ้นเพื่อเลือก`} />
+      <div className="retouch-actions">
+        <button type="button" className="btn btn-tertiary" onClick={() => ref.current?.close()}>
+          ยกเลิก
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={!n}
+          onClick={() => {
+            onCopy(picked, false);
+            ref.current?.close();
+          }}
+        >
+          คัดลอก{n ? ` ${n} ชิ้น` : ''}
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!n}
+          onClick={() => {
+            onCopy(picked, true);
+            ref.current?.close();
+          }}
+        >
+          วางลงโปสเตอร์
+        </button>
+      </div>
+    </dialog>
+  );
 }
 
 // ขยายตัวกราฟิกในการ์ดให้เห็นรายละเอียด ส่วนตำแหน่งจริงดูบนเวที
@@ -567,7 +713,7 @@ export default function Poster() {
   const palette = paletteOf(doc.palette);
   const fontId = resolvedFontId(doc);
   const effectId = resolvedEffectId(doc);
-  const activeFont = FONT_MAP[fontId];
+  const activeFont = useMemo<PosterFontSpec>(() => ({ ...FONT_MAP[fontId], byId: FONT_MAP }), [fontId]);
   const customNow = CUSTOM_COLOR.test(doc.palette) && !savedColors.includes(doc.palette); // กำลังเลือกสีใหม่ (ยังไม่อยู่ในสีของฉัน)
   // แต่ละชิ้นที่วาดจริง -> ที่ที่ส่งให้ AI เว้นว่าง (ชิ้นละกรอบ ชิ้นที่ชิดกันรวมกัน) + กรอบที่จับปรับบนเวที
   const items = useMemo(
@@ -610,7 +756,15 @@ export default function Poster() {
   function revertGraphic() {
     const f = shown?.first;
     if (!f) return;
-    setDoc((d) => ({ ...d, ...f, font: f.font, effect: f.effect, hidden: f.hidden ?? [], colors: f.colors ?? {} }));
+    setDoc((d) => ({
+      ...d,
+      ...f,
+      font: f.font,
+      effect: f.effect,
+      hidden: f.hidden ?? [],
+      colors: f.colors ?? {},
+      extras: f.extras ?? [],
+    }));
     setSelected(null);
     setGroup({ key: '', ids: [] });
   }
@@ -752,7 +906,7 @@ export default function Poster() {
   const groupOn = members.length > 1;
   const memberBoxes = groupOn ? members.map((s) => boxOf(s)!) : [];
   const groupFrame = groupOn ? unionRect(memberBoxes) : null;
-  const groupTexts = groupOn ? members.filter((s): s is SectionId => !isSubjectSel(s)) : [];
+  const groupTexts = groupOn ? members.filter((s): s is PartId => !isSubjectSel(s)) : [];
 
   // วาดเวที (ไม่มีกรอบสีฟ้าแล้ว 23 พ.ย.: AI ได้เห็นกราฟิกจริง)
   useEffect(() => {
@@ -951,16 +1105,114 @@ export default function Poster() {
   }
 
   // ลบ / เอากลับชิ้นของกราฟิก (ผู้ใช้ 25 พ.ย.): ชิ้นที่ลบไม่วาด ไม่เว้นที่ให้ AI · คำยังอยู่ แตะชิปอีกครั้งเพื่อเอากลับ
-  const hideParts = useCallback((ids: SectionId[]) => {
+  // ชิ้นที่วางจากแบบอื่น = เอาออกเลย (วางใหม่ได้จากปุ่มบนการ์ดแบบ)
+  const hideParts = useCallback((ids: PartId[]) => {
     if (!ids.length) return;
     setDoc((d) => ({
       ...d,
       hidden: templateOf(d.template).sections.filter((s) => (d.hidden ?? []).includes(s) || ids.includes(s)),
+      ...(d.extras ? { extras: d.extras.filter((e) => !ids.includes(e.id)) } : {}),
     }));
     setSelected(null);
     setGroup({ key: '', ids: [] });
   }, []);
   const showPart = (id: SectionId) => setDoc((d) => ({ ...d, hidden: (d.hidden ?? []).filter((h) => h !== id) }));
+
+  // ---------- คัดลอก / วางชิ้น (ผู้ใช้ 30 พ.ย.) ----------
+  // จากแบบอื่น (ปุ่ม คัดลอกชิ้น บนการ์ดแบบ) หรือชิ้นที่เลือกบนเวที (ปุ่ม/Ctrl+C) · วาง = ชิ้นที่วาง (doc.extras) วาดด้วยแบบต้นทาง
+  // คำตัวอย่างของแบบต้นทาง (หรือคำที่แก้แล้วเมื่อคัดลอกจากเวที) · ตำแหน่งเหมือนในแบบนั้น (คัดลอกจากเวที = เยื้องนิดหนึ่งให้เห็นว่าซ้อน)
+  type Clip = {
+    template: string;
+    section: SectionId;
+    texts: Partial<Record<FieldId, string>>;
+    place?: GraphicPlace;
+    color?: string;
+  };
+  const [peek, setPeek] = useState<string | null>(null);
+  const [copied, setCopied] = useState<Clip[]>([]);
+  const sourceDoc = (tplId: string, texts?: Partial<Record<FieldId, string>>): PosterDoc => {
+    const t = templateOf(tplId);
+    return {
+      ...START,
+      aspect: doc.aspect,
+      template: t.id,
+      place: startPlace(t.zones[0], doc.aspect),
+      palette: doc.palette,
+      texts: { ...sampleTexts(t), ...texts },
+    };
+  };
+  function pasteClip(list: Clip[] = copied) {
+    if (!list.length) return;
+    const room = POSTER_EXTRAS_MAX - (doc.extras?.length ?? 0);
+    if (room <= 0) return toast.warn(`วางได้ไม่เกิน ${POSTER_EXTRAS_MAX} ชิ้น ลบชิ้นที่วางไว้ก่อน`);
+    const added: PosterExtra[] = list.slice(0, room).map((c) => {
+      const src = sourceDoc(c.template, c.texts);
+      const font = fontSpecOf(src);
+      const fields = partFields(src, c.section, font);
+      const place = c.place ??
+        graphicItems(src, font).find((i) => i.id === c.section)?.place ?? {
+          x: 0.5,
+          y: 0.5,
+          w: 0.6,
+          size: 1,
+          align: 'center' as const,
+        };
+      return {
+        id: `x:${(newId() + newId() + '0000').slice(0, 8)}` as const,
+        template: c.template,
+        section: c.section,
+        fields,
+        texts: Object.fromEntries(fields.map((f) => [f, src.texts[f] ?? ''])),
+        place,
+        ...(c.color ? { color: c.color } : {}),
+      };
+    });
+    setDoc((d) => ({ ...d, extras: [...(d.extras ?? []), ...added] }));
+    setSelected(added.length === 1 ? added[0].id : null);
+    setGroup({ key: '', ids: [] });
+    if (list.length > room) toast.warn(`วางได้ ${room} ชิ้น (ไม่เกิน ${POSTER_EXTRAS_MAX} ชิ้นต่อโปสเตอร์)`);
+  }
+  function copyFromTemplate(tplId: string, sections: SectionId[], paste: boolean) {
+    const src = sourceDoc(tplId);
+    const its = graphicItems(src, fontSpecOf(src));
+    const list = sections.map((section) => ({
+      template: tplId,
+      section,
+      texts: src.texts,
+      place: its.find((i) => i.id === section)?.place,
+    }));
+    setCopied(list);
+    if (paste) pasteClip(list);
+    else toast.info(`คัดลอก ${list.length} ชิ้นแล้ว · กด "วางชิ้นที่คัดลอก" ใต้ภาพ หรือ Ctrl/⌘+V`);
+  }
+  // ชิ้นที่เลือกบนเวที (ชิ้นของแบบ หรือชิ้นที่วาง) -> คลิปบอร์ด · วางแล้วเยื้องลงขวานิดหนึ่ง
+  function copyParts(ids: PartId[]) {
+    const its = graphicItems(doc, activeFont);
+    const nudge = (p?: GraphicPlace) => p && { ...p, x: p.x + 0.03, y: Math.min(1, p.y + 0.03) };
+    const list: Clip[] = ids.flatMap((id) => {
+      const e = isExtraId(id) ? doc.extras?.find((x) => x.id === id) : null;
+      if (e)
+        return [{ template: e.template, section: e.section, texts: e.texts, place: nudge(e.place), color: e.color }];
+      if (isExtraId(id)) return [];
+      return [
+        {
+          template: doc.template,
+          section: id,
+          texts: doc.texts,
+          place: nudge(its.find((i) => i.id === id)?.place),
+          color: doc.colors?.[id],
+        },
+      ];
+    });
+    if (!list.length) return;
+    setCopied(list);
+    toast.info(`คัดลอก ${list.length} ชิ้นแล้ว · เปลี่ยนแบบหรือเปิดภาพอื่นแล้วกด "วางชิ้นที่คัดลอก" หรือ Ctrl/⌘+V`);
+  }
+  const setExtraText = (id: string, field: FieldId, value: string) =>
+    setDoc((d) => ({
+      ...d,
+      extras: (d.extras ?? []).map((e) => (e.id === id ? { ...e, texts: { ...e.texts, [field]: value } } : e)),
+    }));
 
   const setText = (id: FieldId, value: string) => setDoc((d) => ({ ...d, texts: { ...d.texts, [id]: value } }));
 
@@ -996,6 +1248,7 @@ export default function Poster() {
             effect: next.graphic.effect,
             hidden: next.graphic.hidden ?? [],
             colors: next.graphic.colors ?? {},
+            extras: next.graphic.extras ?? [],
           }
         : d;
       return { ...base, aspect: fit?.id ?? d.aspect };
@@ -1335,9 +1588,7 @@ export default function Poster() {
       const dist = distFrom(c);
       const size = clamp((p0.size * dist(p)) / Math.max(1e-3, dist(d0)), SIZE_MIN, SIZE_MAX);
       const place = { ...p0, size, w: clamp((p0.w * size) / p0.size, WIDTH_MIN, WIDTH_MAX) };
-      const next = graphicItems({ ...d0.doc, items: { ...d0.doc.items, [d0.id]: place } }, fontSpecOf(d0.doc)).find(
-        (i) => i.id === d0.id,
-      );
+      const next = graphicItems(withPlace(d0.doc, d0.id, place), fontSpecOf(d0.doc)).find((i) => i.id === d0.id);
       if (!next || next.raw.w > 1 || next.raw.h > 1) return null; // ใหญ่กว่าโปสเตอร์ = หยุดที่ขนาดก่อนหน้า
       return {
         ...place,
@@ -1376,13 +1627,9 @@ export default function Poster() {
       dx = clamp(dx + snap.dx, d0.lo.x, d0.hi.x);
       dy = clamp(dy + snap.dy, d0.lo.y, d0.hi.y);
       if (d0.texts.length)
-        setDoc((d) => ({
-          ...d,
-          items: {
-            ...d.items,
-            ...Object.fromEntries(d0.texts.map((t) => [t.id, { ...t.place, x: t.place.x + dx, y: t.place.y + dy }])),
-          },
-        }));
+        setDoc((d) =>
+          d0.texts.reduce((acc, t) => withPlace(acc, t.id, { ...t.place, x: t.place.x + dx, y: t.place.y + dy }), d),
+        );
       if (d0.subs.length)
         setPieces((ps) =>
           ps.map((q) => {
@@ -1409,7 +1656,7 @@ export default function Poster() {
       place.x += snap.dx;
       place.y += snap.dy;
     }
-    if (place) setDoc((d) => ({ ...d, items: { ...d.items, [d0.id]: place } }));
+    if (place) setDoc((d) => withPlace(d, d0.id, place));
   }
   function onPointerUp(e: PointerEvent<HTMLCanvasElement>) {
     const d0 = drag.current;
@@ -1435,47 +1682,81 @@ export default function Poster() {
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
       e.preventDefault();
-      hideParts(deleteKey.split(',') as SectionId[]);
+      hideParts(deleteKey.split(',') as PartId[]);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [deleteKey, hideParts]);
+  // Ctrl/⌘+C = คัดลอกชิ้นที่เลือกบนเวที · Ctrl/⌘+V = วางชิ้นที่คัดลอก (ไม่ใช่ตอนพิมพ์ในช่อง หรือมีหน้าต่างเปิดอยู่)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'c' && k !== 'v') return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      if (document.querySelector('dialog[open]') || window.getSelection()?.toString()) return;
+      if (k === 'c' && deleteTargets.length) {
+        e.preventDefault();
+        copyParts(deleteTargets);
+      } else if (k === 'v' && copied.length && busy === null) {
+        e.preventDefault();
+        pasteClip();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   function setAlign(a: Align) {
     // ชิ้นที่เลือก / ข้อความในกลุ่มที่ลากกรอบเลือก / ไม่ได้เลือก = ทุกชิ้น
     const targets = selText ? [selText] : groupTexts;
     setDoc((d) => {
       if (targets.length) {
-        const items = { ...(Object.keys(d.items).length ? d.items : separateItems(d, fontSpecOf(d))) };
+        let next: PosterDoc = Object.keys(d.items).length ? d : { ...d, items: separateItems(d, fontSpecOf(d)) };
         for (const id of targets) {
-          const it = items[id];
-          if (it) items[id] = { ...it, align: a };
+          const it = placeOf(next, id);
+          if (it) next = withPlace(next, id, { ...it, align: a });
         }
-        return { ...d, items };
+        return next;
       }
+      // ทุกชิ้น: ชิ้นของแบบ + ชิ้นที่วาง
       const items = Object.fromEntries(Object.entries(d.items).map(([id, it]) => [id, { ...it, align: a }]));
-      return { ...d, place: { ...d.place, align: a }, items };
+      const extras = d.extras?.map((e) => ({ ...e, place: { ...e.place, align: a } }));
+      return { ...d, place: { ...d.place, align: a }, items, ...(extras ? { extras } : {}) };
     });
   }
   const alignNow =
-    (selText && doc.items[selText]?.align) || (groupTexts[0] && doc.items[groupTexts[0]]?.align) || doc.place.align;
+    (selText && placeOf(doc, selText)?.align) ||
+    (groupTexts[0] && placeOf(doc, groupTexts[0])?.align) ||
+    doc.place.align;
 
   // สีตัวอักษร (ผู้ใช้ 30 พ.ย. "change just font color"): ชิ้นที่เลือก / ข้อความในกลุ่ม / ไม่ได้เลือก = ทุกชิ้น
   // เปลี่ยนแค่ตัวอักษร: สีหลัก พื้นหลัง AI กล่อง ป้าย ขอบ เหมือนเดิม · ตามแบบ = เอาสีที่เลือกออก
-  const colorTargets: SectionId[] = selText
+  const colorTargets: PartId[] = selText
     ? [selText]
     : groupTexts.length
       ? groupTexts
-      : tpl.sections.filter((id) => id !== 'rule');
-  const targetColors = new Set(colorTargets.map((id) => doc.colors?.[id] ?? ''));
+      : [...tpl.sections.filter((id) => id !== 'rule'), ...(doc.extras ?? []).map((e) => e.id)];
+  const colorOf = (id: PartId) =>
+    (isExtraId(id) ? doc.extras?.find((e) => e.id === id)?.color : doc.colors?.[id]) ?? '';
+  const targetColors = new Set(colorTargets.map(colorOf));
   const textColorNow = targetColors.size === 1 ? [...targetColors][0] : null; // '' = ตามแบบ · null = หลายสี
   function setTextColor(c: string) {
     setDoc((d) => {
       const colors = { ...(d.colors ?? {}) };
       for (const id of colorTargets) {
+        if (isExtraId(id)) continue;
         if (c) colors[id] = c;
         else delete colors[id];
       }
-      return { ...d, colors };
+      // ชิ้นที่วางเก็บสีของตัวเอง
+      const extras = d.extras?.map((e) => {
+        if (!colorTargets.includes(e.id)) return e;
+        const { color: _drop, ...rest } = e;
+        void _drop;
+        return c ? { ...rest, color: c } : rest;
+      });
+      return { ...d, colors, ...(extras ? { extras } : {}) };
     });
   }
   const textSwatches = [
@@ -1753,17 +2034,27 @@ export default function Poster() {
           </div>
           <div className="options poster-options poster-template-options">
             {shownTemplates.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={doc.template === t.id}
-                className={'option' + (doc.template === t.id ? ' active' : '')}
-                onClick={() => chooseTemplate(t.id)}
-              >
-                <TemplateThumb tpl={t} palette={doc.palette} fontsReady={fontsReady} />
-                <b>{t.name}</b>
-                <small>{t.note}</small>
-              </button>
+              <div key={t.id} className="poster-tpl">
+                <button
+                  type="button"
+                  aria-pressed={doc.template === t.id}
+                  className={'option' + (doc.template === t.id ? ' active' : '')}
+                  onClick={() => chooseTemplate(t.id)}
+                >
+                  <TemplateThumb tpl={t} palette={doc.palette} fontsReady={fontsReady} />
+                  <b>{t.name}</b>
+                  <small>{t.note}</small>
+                </button>
+                {/* เปิดดูแบบนี้แบบเดียว เลือกชิ้นไปวางบนโปสเตอร์ที่ทำอยู่ (30 พ.ย.) ไม่เปลี่ยนแบบที่ใช้ */}
+                <button
+                  type="button"
+                  className="poster-tpl-peek"
+                  title={`เปิดดู "${t.name}" แล้วเลือกชิ้นไปวางบนโปสเตอร์ของคุณ`}
+                  onClick={() => setPeek(t.id)}
+                >
+                  คัดลอกชิ้น
+                </button>
+              </div>
             ))}
           </div>
         </Section>
@@ -1805,6 +2096,41 @@ export default function Poster() {
             </div>
             <p className="note">แตะ × เพื่อลบชิ้นนั้น หรือแตะชิ้นบนภาพแล้วกด Delete · ชิ้นที่ลบแล้วแตะอีกครั้งเพื่อเอากลับ</p>
           </div>
+          {/* ชิ้นที่วางจากแบบอื่น (30 พ.ย.): แก้คำได้ · × = เอาออก */}
+          {!!doc.extras?.length && (
+            <div className="poster-parts">
+              <span className="poster-parts-label">ชิ้นที่วางจากแบบอื่น</span>
+              {doc.extras.map((e) => {
+                const src = templateOf(e.template);
+                return (
+                  <div key={e.id} className="poster-extra">
+                    <div className="poster-extra-head">
+                      <b>{extraName(e)}</b>
+                      <small>จาก {src.name}</small>
+                      <button
+                        type="button"
+                        className="chip poster-part"
+                        aria-label={`เอาออก ${extraName(e)}`}
+                        onClick={() => hideParts([e.id])}
+                      >
+                        เอาออก <span aria-hidden="true">×</span>
+                      </button>
+                    </div>
+                    {e.fields.map((f) => (
+                      <label key={f} className="field">
+                        {src.fields.find((x) => x.id === f)?.label ?? f}
+                        <input
+                          value={e.texts[f] ?? ''}
+                          maxLength={POSTER_TEXT_MAX}
+                          onChange={(ev) => setExtraText(e.id, f, ev.target.value)}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </Section>
         <details className="poster-graphic-style" open={selText ? true : undefined}>
           <summary>สีและการจัดข้อความ</summary>
@@ -1812,7 +2138,7 @@ export default function Poster() {
             title="จัดข้อความ"
             note={
               selText
-                ? `ชิ้นที่เลือก: ${sectionName(tpl, selText)}`
+                ? `ชิ้นที่เลือก: ${partName(doc, selText)}`
                 : groupTexts.length
                   ? `${groupTexts.length} ชิ้นที่เลือก`
                   : 'ทุกชิ้น'
@@ -1822,6 +2148,11 @@ export default function Poster() {
             {deleteTargets.length > 0 && (
               <button type="button" className="poster-color-forget" onClick={() => hideParts(deleteTargets)}>
                 {deleteTargets.length > 1 ? `ลบ ${deleteTargets.length} ชิ้นที่เลือก` : 'ลบชิ้นที่เลือก'}
+              </button>
+            )}
+            {deleteTargets.length > 0 && (
+              <button type="button" className="poster-color-forget" onClick={() => copyParts(deleteTargets)}>
+                {deleteTargets.length > 1 ? `คัดลอก ${deleteTargets.length} ชิ้นที่เลือก` : 'คัดลอกชิ้นที่เลือก'}
               </button>
             )}
           </Section>
@@ -1920,7 +2251,7 @@ export default function Poster() {
             title="สีตัวอักษร"
             note={`${
               selText
-                ? `ชิ้นที่เลือก: ${sectionName(tpl, selText)}`
+                ? `ชิ้นที่เลือก: ${partName(doc, selText)}`
                 : groupTexts.length
                   ? `${groupTexts.length} ชิ้นที่เลือก`
                   : 'ทุกชิ้น'
@@ -2118,6 +2449,16 @@ export default function Poster() {
                 เก็บภาพนี้ (ไม่ใช้ AI)
               </button>
             )}
+            {copied.length > 0 && (
+              <button
+                className="btn btn-secondary tool"
+                disabled={busy !== null}
+                title="วางชิ้นที่คัดลอกไว้บนโปสเตอร์นี้ (Ctrl/⌘+V)"
+                onClick={() => pasteClip()}
+              >
+                วางชิ้นที่คัดลอก ({copied.length})
+              </button>
+            )}
             {canRevert && (
               <button
                 className="btn btn-secondary tool"
@@ -2178,6 +2519,15 @@ export default function Poster() {
           )}
         </section>
       </div>
+      {peek && (
+        <PartPicker
+          tpl={templateOf(peek)}
+          aspect={doc.aspect}
+          palette={doc.palette}
+          onClose={() => setPeek(null)}
+          onCopy={(sections, paste) => copyFromTemplate(peek, sections, paste)}
+        />
+      )}
       {removing && (
         <RemoveImageDialog
           from="history"

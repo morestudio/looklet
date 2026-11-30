@@ -150,7 +150,7 @@ export const isArea = (a: unknown): a is Rect => {
     // ไม่จำกัดขนาดแล้ว (ผู้ใช้ 26 พ.ย.): เดิมห้ามเกิน 60% ของภาพ แต่กราฟิกโปรแบบ Canva (โปร 1 แถม 1 + ราคา) กินที่มากโดยตั้งใจ
   );
 };
-export const MAX_AREAS = 12; // 6 จนถึง 26 พ.ย.: กราฟิกโปร (promo) ที่ 9:16 แยกเป็น 7 ที่
+export const MAX_AREAS = 24; // 6 จนถึง 26 พ.ย. (promo ที่ 9:16 = 7 ที่) · 12 จนถึง 30 พ.ย. (ชิ้นที่วางจากแบบอื่นเพิ่มได้อีก)
 // ที่ที่ผู้ใช้วางตัวหลักคร่าวๆ (กรอบรวมของตัวหลักทุกชิ้น ตัดให้อยู่ในโปสเตอร์แล้ว) · ส่งเป็นคำให้อาร์ตไดเรกเตอร์ (23 พ.ย.)
 export const isHint = (a: unknown): a is Rect => {
   const r = a as Rect;
@@ -265,6 +265,37 @@ export const effectDefOf = (id?: string) => POSTER_EFFECTS.find((e) => e.id === 
 
 // sections = ชิ้นของกราฟิกที่ย้าย/ปรับขนาดแยกกันได้ (ผู้ใช้ 23 พ.ย.) ตามลำดับที่วาด · rule = เส้นคั่น (ไม่มีช่องข้อความ)
 export type SectionId = FieldId | 'rule';
+// ชิ้นที่คัดลอกจากแบบอื่นมาวาง (ผู้ใช้ 30 พ.ย.: ปุ่มบนการ์ดแบบ เปิดดูแบบนั้น เลือกชิ้น คัดลอก แล้ววางบนโปสเตอร์ที่ทำอยู่)
+// วาดด้วยแบบต้นทางทีละชิ้น (หน้าตา ฟอนต์ สไตล์ของแบบนั้น) · สีหลักตามโปสเตอร์ · ย้าย/ขยาย/ลบ/สีตัวอักษร/แก้คำได้เหมือนชิ้นอื่น
+// fields = ช่องคำที่ชิ้นนั้นใช้ (หาตอนวาง: ลองล้างทีละช่องแล้วดูว่าชิ้นเปลี่ยนไหม) · texts เก็บเฉพาะช่องเหล่านั้น
+export type ExtraId = `x:${string}`;
+export type PartId = SectionId | ExtraId;
+export const isExtraId = (v: unknown): v is ExtraId => typeof v === 'string' && /^x:[a-z0-9]{4,12}$/.test(v);
+export type PosterExtra = {
+  id: ExtraId;
+  template: string;
+  section: SectionId;
+  fields: FieldId[];
+  texts: Partial<Record<FieldId, string>>;
+  place: GraphicPlace;
+  color?: string; // สีตัวอักษรของชิ้นนี้ ('#rrggbb')
+};
+export const POSTER_EXTRAS_MAX = 12;
+// โปสเตอร์เสมือนที่มีแค่ชิ้นนั้นของแบบต้นทาง (ฟอนต์/สไตล์ตามแบบต้นทาง · สีหลัก สัดส่วน ฉาก ตามโปสเตอร์จริง)
+export function extraDoc(doc: PosterDoc, e: PosterExtra): PosterDoc {
+  const tpl = templateOf(e.template);
+  return {
+    ...doc,
+    template: tpl.id,
+    font: undefined,
+    effect: undefined,
+    texts: e.texts,
+    items: { [e.section]: e.place },
+    hidden: tpl.sections.filter((s) => s !== e.section),
+    colors: {},
+    extras: [],
+  };
+}
 export type PosterTemplate = {
   id: string;
   group?: TemplateGroup;
@@ -1513,6 +1544,7 @@ export type PosterDoc = {
   // สีตัวอักษรที่ผู้ใช้เลือกเอง ทีละชิ้น (ผู้ใช้ 30 พ.ย. "change just font color"): '#rrggbb' · ไม่มี = สีตามแบบ/ชุดสี
   // เปลี่ยนแค่ตัวอักษร (ขอบ เงา กล่อง ป้าย สีหลัก/พื้นหลัง AI เหมือนเดิม)
   colors?: Partial<Record<SectionId, string>>;
+  extras?: PosterExtra[]; // ชิ้นที่วางจากแบบอื่น (30 พ.ย.) · เปลี่ยนแบบหลักแล้วยังอยู่
   palette: string;
   texts: Partial<Record<FieldId, string>>;
   bg: PosterBackground;
@@ -1552,7 +1584,7 @@ export function layoutFits(made: string, now: string | null) {
 // เก็บใน meta.posterGraphic (JSON) ตอนสร้าง (app/api/poster) · แก้บนภาพนั้นทีหลัง = เก็บทับกับภาพนั้น (/api/update, ผู้ใช้ 24 พ.ย.)
 export type PosterGraphic = Pick<
   PosterDoc,
-  'template' | 'font' | 'effect' | 'place' | 'items' | 'palette' | 'texts' | 'hidden' | 'colors'
+  'template' | 'font' | 'effect' | 'place' | 'items' | 'palette' | 'texts' | 'hidden' | 'colors' | 'extras'
 >;
 export const graphicOf = (d: PosterDoc): PosterGraphic => ({
   template: d.template,
@@ -1564,8 +1596,9 @@ export const graphicOf = (d: PosterDoc): PosterGraphic => ({
   texts: d.texts,
   ...(d.hidden?.length ? { hidden: d.hidden } : {}),
   ...(d.colors && Object.keys(d.colors).length ? { colors: d.colors } : {}),
+  ...(d.extras?.length ? { extras: d.extras } : {}),
 });
-export const GRAPHIC_MAX = 20000; // ทั้งกราฟิก (JSON) · ช่องละไม่เกิน POSTER_TEXT_MAX
+export const GRAPHIC_MAX = 40000; // ทั้งกราฟิก (JSON) · ช่องละไม่เกิน POSTER_TEXT_MAX · ชิ้นที่วางไม่เกิน POSTER_EXTRAS_MAX
 // ค่าที่ไม่รู้จัก (แบบ/สี/ตำแหน่ง) = null · คำยาวเกิน POSTER_TEXT_MAX ตัดออก · ช่องที่แบบนั้นไม่มีทิ้งไป
 // aspect = สัดส่วนภาพ ใช้แปลงตำแหน่งแบบเก่า ({ zone, dx, dy } ก่อน 23 พ.ย.)
 export function readGraphic(v: unknown, aspect = '4:5'): PosterGraphic | null {
@@ -1608,6 +1641,27 @@ export function readGraphic(v: unknown, aspect = '4:5'): PosterGraphic | null {
     const c = rawColors[id];
     if (typeof c === 'string' && CUSTOM_COLOR.test(c)) colors[id] = c.toLowerCase();
   }
+  // ชิ้นที่วางจากแบบอื่น (30 พ.ย.): แบบ/ชิ้น/ช่องที่รู้จักเท่านั้น · id ไม่ซ้ำ · ไม่เกิน POSTER_EXTRAS_MAX · ไม่มี = ไม่ใส่ key
+  const extras: PosterExtra[] = [];
+  for (const v of Array.isArray(o.extras) ? o.extras : []) {
+    if (extras.length >= POSTER_EXTRAS_MAX || !v || typeof v !== 'object') continue;
+    const e = v as Record<string, unknown>;
+    const src = POSTER_TEMPLATES.find((t) => t.id === e.template);
+    const section = e.section as SectionId;
+    const at = readPlace(e.place, aspect);
+    if (!src || !isExtraId(e.id) || !src.sections.includes(section) || !at || extras.some((x) => x.id === e.id))
+      continue;
+    const want = Array.isArray(e.fields) ? e.fields : [];
+    const fields = src.fields.map((f) => f.id).filter((id) => want.includes(id));
+    const rt = (e.texts && typeof e.texts === 'object' ? e.texts : {}) as Record<string, unknown>;
+    const etexts: Partial<Record<FieldId, string>> = {};
+    for (const id of fields) {
+      const t = rt[id];
+      if (typeof t === 'string') etexts[id] = t.slice(0, POSTER_TEXT_MAX);
+    }
+    const color = typeof e.color === 'string' && CUSTOM_COLOR.test(e.color) ? e.color.toLowerCase() : null;
+    extras.push({ id: e.id, template: src.id, section, fields, texts: etexts, place: at, ...(color ? { color } : {}) });
+  }
   const font = isPosterFont(o.font) ? o.font : undefined;
   const effect = isPosterEffect(o.effect) ? o.effect : undefined;
   return {
@@ -1620,6 +1674,7 @@ export function readGraphic(v: unknown, aspect = '4:5'): PosterGraphic | null {
     texts,
     ...(hidden.length ? { hidden } : {}),
     ...(Object.keys(colors).length ? { colors } : {}),
+    ...(extras.length ? { extras } : {}),
   };
 }
 

@@ -2,7 +2,10 @@
 // ตัวเดียวกันทุกที่ = เห็นอย่างไรได้อย่างนั้น · กราฟิกข้อความวาดด้วยฟอนต์จริง (6 สไตล์ไทยจาก Google Fonts) ไม่ให้ AI วาดตัวอักษร
 import {
   aspectRatio,
+  extraDoc,
   fitText,
+  isExtraId,
+  resolvedFontId,
   layoutFrame,
   paletteOf,
   resolvedEffectId,
@@ -11,6 +14,7 @@ import {
   type Align,
   type FieldId,
   type GraphicPlace,
+  type PartId,
   type PosterDoc,
   type PosterEffectId,
   type PosterPalette,
@@ -26,6 +30,7 @@ export type PosterFontSpec = {
   body: string;
   displayWeight?: number;
   displayNoItalic?: boolean;
+  byId?: Partial<Record<string, PosterFontSpec>>; // ฟอนต์ทุกชุด (หน้าเว็บส่งมา): ชิ้นที่วางจากแบบอื่นใช้ฟอนต์ของแบบต้นทาง
 };
 export type FontArg = string | PosterFontSpec;
 const resolveFont = (arg: FontArg): PosterFontSpec => (typeof arg === 'string' ? { display: arg, body: arg } : arg);
@@ -5495,7 +5500,7 @@ function templateParts(ctx: Ctx, doc: PosterDoc, fontArg: FontArg, W: number, H:
 }
 
 type Laid = {
-  id: SectionId;
+  id: PartId;
   el: El;
   scale: number;
   bx: number; // px บนโปสเตอร์ (หลังดันกลับเข้าโปสเตอร์)
@@ -5515,7 +5520,7 @@ function layoutGraphic(
   H: number,
   doc: PosterDoc,
   family: FontArg,
-  inks: Partial<Record<SectionId, string>> | null,
+  inks: Partial<Record<PartId, string>> | null,
   guide = false,
 ): Laid[] {
   const tp = templateParts(ctx, doc, family, W, H, guide);
@@ -5589,6 +5594,14 @@ function layoutGraphic(
       behind: back.has(p.id),
     });
   }
+  // ชิ้นที่วางจากแบบอื่น (30 พ.ย.): วาดด้วยแบบต้นทางทีละชิ้น ฟอนต์ของแบบต้นทาง · id = id ของชิ้นที่วาง
+  for (const e of doc.extras ?? []) {
+    const sub = extraDoc(doc, e);
+    const fam = typeof family === 'object' ? (family.byId?.[resolvedFontId(sub)] ?? family) : family;
+    const ink = inks?.[e.id];
+    for (const g of layoutGraphic(ctx, W, H, sub, fam, ink ? { [e.section]: ink } : null, guide))
+      out.push({ ...g, id: e.id });
+  }
   return out;
 }
 
@@ -5597,7 +5610,7 @@ const measureCtx = () => makeCanvas(1, 1).getContext('2d')!;
 // แต่ละชิ้น (สัดส่วน 0..1): bounds = ตัวชิ้น (ส่งให้ AI เว้นที่ + ตรวจพื้น) · place = ตำแหน่งที่ตรงกับที่เห็น
 // · box = กรอบที่จับปรับได้ (กว้างตามกรอบตัดบรรทัด ตัดส่วนที่เลยโปสเตอร์ สูงตามตัวชิ้น) · raw = ก่อนดันกลับเข้าโปสเตอร์
 // · behind = อยู่หลังตัวหลัก (ไม่ใช่ที่ว่างที่ AI ต้องเว้น ดู tpl.behind)
-export type GraphicItem = { id: SectionId; place: GraphicPlace; bounds: Rect; box: Rect; raw: Rect; behind: boolean };
+export type GraphicItem = { id: PartId; place: GraphicPlace; bounds: Rect; box: Rect; raw: Rect; behind: boolean };
 export function graphicItems(doc: PosterDoc, family: FontArg): GraphicItem[] {
   const { w, h } = posterSize(doc.aspect, 1000);
   return layoutGraphic(measureCtx(), w, h, doc, family, null).map((g) => {
@@ -5634,16 +5647,39 @@ export function graphicBounds(doc: PosterDoc, family: FontArg): Rect | null {
 export function separateItems(doc: PosterDoc, family: FontArg): PosterDoc['items'] {
   const r = (n: number) => Math.round(n * 1e4) / 1e4;
   return Object.fromEntries(
-    graphicItems(doc, family).map((i) => [
-      i.id,
-      { ...i.place, x: r(i.place.x), y: r(i.place.y), w: r(i.place.w), size: r(i.place.size) },
-    ]),
+    // ชิ้นที่วางจากแบบอื่นมีตำแหน่งของตัวเองอยู่แล้ว (doc.extras)
+    graphicItems(doc, family)
+      .filter((i) => !isExtraId(i.id))
+      .map((i) => [i.id, { ...i.place, x: r(i.place.x), y: r(i.place.y), w: r(i.place.w), size: r(i.place.size) }]),
   );
+}
+
+// ช่องคำที่ชิ้นหนึ่งของแบบใช้ (ชิ้นที่วางจากแบบอื่น 30 พ.ย.): ลองล้างทีละช่อง วาดชิ้นนั้นชิ้นเดียว (แบบแผนผัง ไม่มีของตกแต่ง)
+// ภาพเปลี่ยน = ช่องนั้นเป็นของชิ้นนี้ · แบบกราฟิกต่างๆ ใช้ช่องร่วมกันไม่ตายตัว (เช่น ป้ายกลมใช้คำใหญ่ + คำเล็ก)
+export function partFields(doc: PosterDoc, section: SectionId, family: FontArg): FieldId[] {
+  const tpl = templateOf(doc.template);
+  const only: PosterDoc = { ...doc, hidden: tpl.sections.filter((s) => s !== section), extras: [], colors: {} };
+  const { w, h } = posterSize(doc.aspect, 240);
+  const shot = (d: PosterDoc) => {
+    const cv = makeCanvas(w, h);
+    const ctx = cv.getContext('2d', { willReadFrequently: true })!;
+    drawGraphic(ctx, w, h, d, family, null, true);
+    return ctx.getImageData(0, 0, w, h).data;
+  };
+  const base = shot(only);
+  return tpl.fields
+    .map((f) => f.id)
+    .filter((id) => {
+      if (!only.texts[id]?.trim()) return false;
+      const b = shot({ ...only, texts: { ...only.texts, [id]: '' } });
+      for (let i = 3; i < b.length; i += 4) if (b[i] !== base[i]) return true;
+      return false;
+    });
 }
 
 // วาดกราฟิกทับภาพ · checks = ผลตรวจพื้นใต้แต่ละชิ้น -> สีตัวอักษร (เข้ม/ขาว) · ไม่มีพื้นรองหลังกราฟิก (ผู้ใช้ 20 พ.ย.)
 // layer: 'back' = เฉพาะชิ้นหลังตัวหลัก · 'front' = ที่เหลือ · ไม่ระบุ = ทั้งหมด (แผนผังให้ AI)
-export type Checks = Partial<Record<SectionId, ZoneCheck>>;
+export type Checks = Partial<Record<PartId, ZoneCheck>>;
 // ---------- สีตัวอักษรที่ผู้ใช้เลือก (ผู้ใช้ 30 พ.ย. "change just font color") ----------
 // ระหว่างวาดชิ้นที่มีสีของตัวเอง ทุก fillText ใช้สีนั้น (ตัวไล่สีด้วย) · ขอบ เงา กล่อง ป้าย ไอคอน = เหมือนเดิม
 // แบบกราฟิกวาดตัวอักษรหลายสิบที่ จึงเปลี่ยนตอนวาด (ไม่ต้องแก้ทุกแบบ) · ชั้นเงาของตัวนูน/เงาเยื้องวาดผ่าน shadeText = ไม่เปลี่ยน
@@ -5703,8 +5739,14 @@ export function drawGraphic(
   }
   const inks = Object.fromEntries(
     Object.entries(checks ?? {}).flatMap(([id, c]) => (c?.ink === 'light' ? [[id, '#FFFFFF']] : [])),
-  ) as Partial<Record<SectionId, string>>;
-  const colors = guide ? {} : (doc.colors ?? {}); // แผนผังให้ AI = ตัวเข้มตามเดิม
+  ) as Partial<Record<PartId, string>>;
+  // แผนผังให้ AI = ตัวเข้มตามเดิม · ชิ้นที่วางมีสีของตัวเอง (e.color)
+  const colors: Partial<Record<PartId, string>> = guide
+    ? {}
+    : {
+        ...(doc.colors ?? {}),
+        ...Object.fromEntries((doc.extras ?? []).flatMap((e) => (e.color ? [[e.id, e.color]] : []))),
+      };
   for (const g of layoutGraphic(ctx, W, H, doc, family, inks, guide)) {
     if (layer && g.behind !== (layer === 'back')) continue;
     ctx.save();
