@@ -45,6 +45,7 @@ import {
   SIZE_MAX,
   SIZE_MIN,
   POSTER_EXTRA_MAX,
+  POSTER_TEXT_MAX,
   POSTER_SUBJECTS_MAX,
   SUBJECT_MAX,
   SUBJECT_MIN,
@@ -892,7 +893,7 @@ export default function Poster() {
       for (const f of next.fields) {
         const prev = d.texts[f.id];
         if (prev !== undefined && prev !== old.fields.find((x) => x.id === f.id)?.sample)
-          texts[f.id] = prev.slice(0, f.max);
+          texts[f.id] = prev.slice(0, POSTER_TEXT_MAX);
       }
       // แบบใหม่มีชิ้นไม่เหมือนเดิม = เริ่มที่จุดเริ่มของแบบใหม่ จัดเรียงตามแบบ · คืนฟอนต์ + สไตล์เริ่มต้นของแบบนั้น
       return {
@@ -1645,7 +1646,7 @@ export default function Poster() {
                 {f.label}
                 <input
                   value={doc.texts[f.id] ?? ''}
-                  maxLength={f.max}
+                  maxLength={POSTER_TEXT_MAX}
                   placeholder={f.sample}
                   onChange={(e) => setText(f.id, e.target.value)}
                 />

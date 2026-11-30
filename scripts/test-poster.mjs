@@ -283,7 +283,7 @@ test('a graphic sticks to its output: stored JSON is read back safely', () => {
     texts: { badge: 'ลด'.repeat(20), price: '99', title: 5 },
   });
   assert.deepEqual(odd.place, { x: 2, y: 0, w: 0.9, size: 3, align: 'center' }, 'clamped, junk = defaults');
-  assert.equal([...odd.texts.badge].length <= 8, true, 'cut to the field max');
+  assert.equal(odd.texts.badge, 'ลด'.repeat(20), 'no per-field limit since 30 Nov: kept whole');
   assert.equal('price' in odd.texts, false, 'fields the template has not are dropped');
   assert.equal('title' in odd.texts, false, 'non-text dropped');
   // stale = only the graphic area or the size moved (a new subject / scene is fine)
@@ -456,7 +456,7 @@ test('catalog: templates, scenes and palettes are well formed', () => {
   for (const t of p.POSTER_TEMPLATES) {
     assert.ok(t.zones.length > 0 && t.zones.every(p.isZone), t.id);
     assert.ok(ids(t.fields), `${t.id} fields`);
-    for (const f of t.fields) assert.ok([...f.sample].length <= f.max, `${t.id}.${f.id} sample longer than max`);
+    for (const f of t.fields) assert.equal('max' in f, false, `${t.id}.${f.id}: no per-field text limit (30 Nov)`);
   }
   for (const s of p.POSTER_SCENES) {
     assert.ok(!/[฀-๿]/.test(s.prompt), `${s.id}: prompts are English`);
@@ -1481,7 +1481,6 @@ test('20 new Food & E-Commerce graphic templates: valid metadata, MAX_AREAS, rou
     assert.ok(tpl, `missing template ${id}`);
     assert.ok(tpl.sections.length <= p.MAX_AREAS, `${id} sections <= MAX_AREAS`);
     assert.ok(tpl.zones.length > 0 && tpl.zones.every(p.isZone), `${id} valid zones`);
-    for (const f of tpl.fields) assert.ok([...f.sample].length <= f.max, `${id}.${f.id} sample <= max`);
     const place = p.startPlace(tpl.zones[0], '4:5');
     const g = {
       template: tpl.id,
@@ -1690,6 +1689,25 @@ test('notecard template (30 Nov, Buzz pet food): logo, outlined headline, notebo
   );
   assert.equal(g.palette, 'sky');
   assert.deepEqual(g.hidden, ['kicker'], 'the logo can be deleted on its own');
+});
+
+test('no text limit per field (30 Nov): long words kept, only a 500-character safety cap', () => {
+  const { app } = setup();
+  const p = app('lib/poster.ts');
+  const tpl = p.templateOf('perks');
+  const place = { x: 0.5, y: 0.2, w: 0.9, size: 1, align: 'center' };
+  const long = 'ลดความเสี่ยงนิ่วและบำรุงไตด้วยสารสกัดแครนเบอร์รี่ '.repeat(4).trim(); // ~200 ตัว (เดิมช่องนี้ 18)
+  const g = p.readGraphic(
+    { template: 'perks', place, items: {}, palette: 'lavender', texts: { oldPrice: long, badge: 'ก'.repeat(800) } },
+    '1:1',
+  );
+  assert.equal(g.texts.oldPrice, long, 'a long badge text is kept whole');
+  assert.equal(g.texts.badge.length, p.POSTER_TEXT_MAX, 'only absurd lengths are cut');
+  const full = Object.fromEntries(tpl.fields.map((f) => [f.id, 'ข'.repeat(p.POSTER_TEXT_MAX)]));
+  const doc = { template: 'perks', place, items: {}, palette: 'lavender', texts: full, aspect: '1:1' };
+  const json = JSON.stringify(p.graphicOf(doc));
+  assert.ok(json.length <= p.GRAPHIC_MAX, 'every field at the cap still stores and reads back');
+  assert.ok(p.readGraphic(json, '1:1'));
 });
 
 test('font colour per part (30 Nov): stored with the graphic, only known parts and #rrggbb', () => {

@@ -221,7 +221,10 @@ export type FieldId =
   | 'price3'
   | 'footer'
   | 'date';
-export type PosterField = { id: FieldId; label: string; sample: string; max: number };
+export type PosterField = { id: FieldId; label: string; sample: string };
+// ไม่จำกัดจำนวนตัวอักษรต่อช่อง (ผู้ใช้ 30 พ.ย. "the text limit, please remove it"; เดิมแต่ละช่องมี max ของตัวเอง)
+// กันไว้แค่ 500 ตัวต่อช่อง: คำทุกช่องเข้าพรอมต์ของ AI ออกแบบให้ และเก็บกับภาพ · ข้อความบนโปสเตอร์ไม่ยาวถึงนี้
+export const POSTER_TEXT_MAX = 500;
 export type TemplateGroup = 'food' | 'ecommerce' | 'general';
 
 // ฟอนต์ข้อความบนโปสเตอร์ (สไตล์ไทยจาก Google Fonts · ใช้เชิงพาณิชย์ได้ฟรี OFL/Apache)
@@ -289,8 +292,8 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['title', 'sub'],
     fields: [
-      { id: 'title', label: 'หัวข้อ', sample: 'เมนูใหม่!', max: 16 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'ข้าวมันไก่ต้ม สูตรต้นตำรับ', max: 40 },
+      { id: 'title', label: 'หัวข้อ', sample: 'เมนูใหม่!' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'ข้าวมันไก่ต้ม สูตรต้นตำรับ' },
     ],
   },
   {
@@ -303,10 +306,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top'],
     sections: ['kicker', 'title', 'date'], // ชื่องาน + คำรอง = ชิ้นเดียว (คำรองวางทับมุมชื่องาน)
     fields: [
-      { id: 'kicker', label: 'คำโปรย', sample: 'ค่ำคืนแห่งเสียงเพลงริมแม่น้ำ', max: 48 },
-      { id: 'title', label: 'ชื่องาน', sample: 'Soul', max: 12 },
-      { id: 'accent', label: 'คำรอง', sample: 'Live Music', max: 20 },
-      { id: 'date', label: 'วันที่', sample: '2 ธันวาคม 2569', max: 30 },
+      { id: 'kicker', label: 'คำโปรย', sample: 'ค่ำคืนแห่งเสียงเพลงริมแม่น้ำ' },
+      { id: 'title', label: 'ชื่องาน', sample: 'Soul' },
+      { id: 'accent', label: 'คำรอง', sample: 'Live Music' },
+      { id: 'date', label: 'วันที่', sample: '2 ธันวาคม 2569' },
     ],
   },
   // เมนูเด่น ราคาตัวโต (ผู้ใช้ 26 พ.ย. จากงาน Canva ของผู้ใช้ แนวตั้ง พื้นดำ: สเต็กเนื้อ 99.- / แถบพู่กัน อร่อยจัดเต็ม)
@@ -321,13 +324,13 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['badge', 'title', 'price', 'kicker', 'sub', 'date', 'footer'],
     fields: [
-      { id: 'badge', label: 'โลโก้ / ชื่อร้าน', sample: 'LOGO', max: 12 },
-      { id: 'title', label: 'ชื่อเมนู', sample: 'สเต็กเนื้อ', max: 16 },
-      { id: 'price', label: 'ราคา', sample: '99.-', max: 8 },
-      { id: 'kicker', label: 'คำบนแถบพู่กัน', sample: 'อร่อยจัดเต็ม', max: 18 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'เปิดทุกวัน', max: 30 },
-      { id: 'date', label: 'เวลา', sample: 'เวลา 08.00-18.00 น.', max: 30 },
-      { id: 'footer', label: 'เว็บไซต์ / ช่องทาง', sample: 'REALLYGREATSITE.COM', max: 36 },
+      { id: 'badge', label: 'โลโก้ / ชื่อร้าน', sample: 'LOGO' },
+      { id: 'title', label: 'ชื่อเมนู', sample: 'สเต็กเนื้อ' },
+      { id: 'price', label: 'ราคา', sample: '99.-' },
+      { id: 'kicker', label: 'คำบนแถบพู่กัน', sample: 'อร่อยจัดเต็ม' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'เปิดทุกวัน' },
+      { id: 'date', label: 'เวลา', sample: 'เวลา 08.00-18.00 น.' },
+      { id: 'footer', label: 'เว็บไซต์ / ช่องทาง', sample: 'REALLYGREATSITE.COM' },
     ],
   },
   // โปร 1 แถม 1 + ป้ายราคา (ผู้ใช้ 26 พ.ย. จากงาน Canva ของผู้ใช้: ดีลพิเศษรับเดือนธันวาคม / BUY GET 1 FREE / วงกลมราคา)
@@ -343,16 +346,16 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['kicker', 'badge', 'bullet3', 'price', 'title', 'footer', 'rule'],
     fields: [
-      { id: 'kicker', label: 'หัวข้อบน', sample: 'ดีลพิเศษรับเดือนธันวาคม', max: 30 },
-      { id: 'bullet1', label: 'คำเล็กบรรทัดบน', sample: 'BUY', max: 6 },
-      { id: 'bullet2', label: 'คำเล็กบรรทัดล่าง', sample: 'GET', max: 6 },
-      { id: 'accent', label: 'ตัวเลข', sample: '1', max: 3 },
-      { id: 'badge', label: 'คำใหญ่', sample: 'FREE', max: 8 },
-      { id: 'bullet3', label: 'ป้ายบนของแถม', sample: 'FREE', max: 12 },
-      { id: 'sub', label: 'ข้อความในวงกลม', sample: 'อร่อยคุ้ม เริ่มต้นเพียง', max: 30 },
-      { id: 'price', label: 'ราคา', sample: '140.-', max: 9 },
-      { id: 'title', label: 'ข้อความล่าง', sample: 'อร่อยกับสเต็กทุกเมนู รับสลัดฟรีทันที!', max: 48 },
-      { id: 'footer', label: 'บรรทัดเล็กล่าง', sample: 'โปรโมชันตลอดเดือนธันวาคม', max: 40 },
+      { id: 'kicker', label: 'หัวข้อบน', sample: 'ดีลพิเศษรับเดือนธันวาคม' },
+      { id: 'bullet1', label: 'คำเล็กบรรทัดบน', sample: 'BUY' },
+      { id: 'bullet2', label: 'คำเล็กบรรทัดล่าง', sample: 'GET' },
+      { id: 'accent', label: 'ตัวเลข', sample: '1' },
+      { id: 'badge', label: 'คำใหญ่', sample: 'FREE' },
+      { id: 'bullet3', label: 'ป้ายบนของแถม', sample: 'FREE' },
+      { id: 'sub', label: 'ข้อความในวงกลม', sample: 'อร่อยคุ้ม เริ่มต้นเพียง' },
+      { id: 'price', label: 'ราคา', sample: '140.-' },
+      { id: 'title', label: 'ข้อความล่าง', sample: 'อร่อยกับสเต็กทุกเมนู รับสลัดฟรีทันที!' },
+      { id: 'footer', label: 'บรรทัดเล็กล่าง', sample: 'โปรโมชันตลอดเดือนธันวาคม' },
     ],
   },
   // เปิดร้าน + มินิคอนเสิร์ต (ผู้ใช้ 27 พ.ย. จากโปสเตอร์ GRAND OPENING เลลมิตร บางแสน): หัวข้อตัวหนาขยายกว้าง + คำบาง
@@ -370,11 +373,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['kicker', 'title', 'sub'],
     fields: [
-      { id: 'kicker', label: 'แบรนด์', sample: 'BUZZ', max: 16 },
-      { id: 'accent', label: 'บรรทัดบนหัวข้อ', sample: 'เพิ่มความหลากหลายให้มื้ออาหาร', max: 40 },
-      { id: 'title', label: 'หัวข้อ', sample: 'ลองเลือก Buzz Beyond Cat', max: 32 },
-      { id: 'sub', label: 'การ์ดสมุด', sample: 'มีให้เลือกถึง 5 รสชาติ', max: 36 },
-      { id: 'footer', label: 'บรรทัดที่ 2 ในการ์ด', sample: 'พร้อมผักและผลไม้ 5 สี', max: 40 },
+      { id: 'kicker', label: 'แบรนด์', sample: 'BUZZ' },
+      { id: 'accent', label: 'บรรทัดบนหัวข้อ', sample: 'เพิ่มความหลากหลายให้มื้ออาหาร' },
+      { id: 'title', label: 'หัวข้อ', sample: 'ลองเลือก Buzz Beyond Cat' },
+      { id: 'sub', label: 'การ์ดสมุด', sample: 'มีให้เลือกถึง 5 รสชาติ' },
+      { id: 'footer', label: 'บรรทัดที่ 2 ในการ์ด', sample: 'พร้อมผักและผลไม้ 5 สี' },
     ],
   },
   // สินค้า + จุดเด่น (ผู้ใช้ 30 พ.ย. ให้บัญชี Buzz pet food จากโพสต์ Magic Meal 1:1): แบรนด์ + มงกุฎ · บรรทัดไทย
@@ -390,18 +393,18 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['kicker', 'sub', 'title', 'accent', 'badge', 'oldPrice', 'bullet1', 'bullet2', 'bullet3', 'footer'],
     fields: [
-      { id: 'kicker', label: 'แบรนด์', sample: 'BUZZ', max: 16 },
-      { id: 'sub', label: 'บรรทัดใต้แบรนด์', sample: 'อาหารเปียกแมว บัซซ์ เมจิก มีล', max: 40 },
-      { id: 'title', label: 'ชื่อสินค้า', sample: 'Magic Meal', max: 16 },
-      { id: 'accent', label: 'หัวข้อ', sample: 'เนื้อไก่หน้าปลาแซลมอน / ในซอฟต์เจลลี่', max: 50 },
-      { id: 'badge', label: 'ป้ายกลม 1', sample: 'บำรุงขน', max: 14 },
-      { id: 'price', label: 'คำเล็กในป้ายกลม 1', sample: 'ด้วยโอเมก้า 3&6', max: 26 },
-      { id: 'oldPrice', label: 'ป้ายกลม 2', sample: 'ลดความเสี่ยงนิ่ว', max: 18 },
-      { id: 'date', label: 'คำเล็กในป้ายกลม 2', sample: 'ด้วยสารสกัดแครนเบอร์รี่', max: 30 },
-      { id: 'bullet1', label: 'จุดเด่น 1', sample: 'ผัก-ผลไม้ 5 สี / เสริมภูมิคุ้มกัน', max: 50 },
-      { id: 'bullet2', label: 'จุดเด่น 2', sample: 'เสริมการกินน้ำ / ปริมาณน้ำ 89%', max: 50 },
-      { id: 'bullet3', label: 'จุดเด่น 3', sample: 'Prebiotics & Probiotics / บำรุงทางเดินอาหาร', max: 50 },
-      { id: 'footer', label: 'คำชี้ (มีลูกศร)', sample: 'เนื้อแซลมอน / เต็มคำ', max: 30 },
+      { id: 'kicker', label: 'แบรนด์', sample: 'BUZZ' },
+      { id: 'sub', label: 'บรรทัดใต้แบรนด์', sample: 'อาหารเปียกแมว บัซซ์ เมจิก มีล' },
+      { id: 'title', label: 'ชื่อสินค้า', sample: 'Magic Meal' },
+      { id: 'accent', label: 'หัวข้อ', sample: 'เนื้อไก่หน้าปลาแซลมอน / ในซอฟต์เจลลี่' },
+      { id: 'badge', label: 'ป้ายกลม 1', sample: 'บำรุงขน' },
+      { id: 'price', label: 'คำเล็กในป้ายกลม 1', sample: 'ด้วยโอเมก้า 3&6' },
+      { id: 'oldPrice', label: 'ป้ายกลม 2', sample: 'ลดความเสี่ยงนิ่ว' },
+      { id: 'date', label: 'คำเล็กในป้ายกลม 2', sample: 'ด้วยสารสกัดแครนเบอร์รี่' },
+      { id: 'bullet1', label: 'จุดเด่น 1', sample: 'ผัก-ผลไม้ 5 สี / เสริมภูมิคุ้มกัน' },
+      { id: 'bullet2', label: 'จุดเด่น 2', sample: 'เสริมการกินน้ำ / ปริมาณน้ำ 89%' },
+      { id: 'bullet3', label: 'จุดเด่น 3', sample: 'Prebiotics & Probiotics / บำรุงทางเดินอาหาร' },
+      { id: 'footer', label: 'คำชี้ (มีลูกศร)', sample: 'เนื้อแซลมอน / เต็มคำ' },
     ],
   },
   {
@@ -415,21 +418,21 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['title', 'kicker', 'date', 'price', 'sub', 'badge', 'footer', 'bullet2'],
     fields: [
-      { id: 'title', label: 'คำใหญ่บน', sample: 'GRAND', max: 12 },
-      { id: 'accent', label: 'คำบางใต้คำใหญ่', sample: 'OPENING', max: 14 },
-      { id: 'kicker', label: 'หัวข้อซ้าย', sample: 'MINI CONCERT', max: 20 },
-      { id: 'bullet1', label: 'รายชื่อ (คั่นด้วย ,)', sample: 'เต๋า สมชาย, ลิฟท์ สุพจน์, ออย ธนา', max: 60 },
-      { id: 'date', label: 'วันที่', sample: '30', max: 3 },
-      { id: 'price1', label: 'เดือน', sample: 'NOVEMBER', max: 12 },
-      { id: 'price2', label: 'ปี', sample: '2026', max: 6 },
-      { id: 'price3', label: 'คำเล็กบนเวลา', sample: 'START', max: 10 },
-      { id: 'price', label: 'เวลา', sample: '9PM', max: 8 },
-      { id: 'sub', label: 'คำเชิญ', sample: 'พบกับคอนเสิร์ตในวันเปิดร้าน เลลมิตร บางแสน', max: 50 },
-      { id: 'badge', label: 'ป้ายซ้าย', sample: 'คอนเสิร์ตริมทะเลบางแสน', max: 28 },
-      { id: 'oldPrice', label: 'ป้ายขวา', sample: 'เข้างานฟรี ไม่ต้องจองโต๊ะ', max: 28 },
-      { id: 'footer', label: 'ติดต่อ', sample: 'รายละเอียดเพิ่มเติม | 083-863-6465 , 083-664-6648', max: 60 },
-      { id: 'bullet2', label: 'ชื่อร้าน (โลโก้)', sample: 'เลลมิตร', max: 14 },
-      { id: 'bullet3', label: 'คำใต้ชื่อร้าน', sample: 'อาหารทะเลพื้นถิ่น', max: 24 },
+      { id: 'title', label: 'คำใหญ่บน', sample: 'GRAND' },
+      { id: 'accent', label: 'คำบางใต้คำใหญ่', sample: 'OPENING' },
+      { id: 'kicker', label: 'หัวข้อซ้าย', sample: 'MINI CONCERT' },
+      { id: 'bullet1', label: 'รายชื่อ (คั่นด้วย ,)', sample: 'เต๋า สมชาย, ลิฟท์ สุพจน์, ออย ธนา' },
+      { id: 'date', label: 'วันที่', sample: '30' },
+      { id: 'price1', label: 'เดือน', sample: 'NOVEMBER' },
+      { id: 'price2', label: 'ปี', sample: '2026' },
+      { id: 'price3', label: 'คำเล็กบนเวลา', sample: 'START' },
+      { id: 'price', label: 'เวลา', sample: '9PM' },
+      { id: 'sub', label: 'คำเชิญ', sample: 'พบกับคอนเสิร์ตในวันเปิดร้าน เลลมิตร บางแสน' },
+      { id: 'badge', label: 'ป้ายซ้าย', sample: 'คอนเสิร์ตริมทะเลบางแสน' },
+      { id: 'oldPrice', label: 'ป้ายขวา', sample: 'เข้างานฟรี ไม่ต้องจองโต๊ะ' },
+      { id: 'footer', label: 'ติดต่อ', sample: 'รายละเอียดเพิ่มเติม | 083-863-6465 , 083-664-6648' },
+      { id: 'bullet2', label: 'ชื่อร้าน (โลโก้)', sample: 'เลลมิตร' },
+      { id: 'bullet3', label: 'คำใต้ชื่อร้าน', sample: 'อาหารทะเลพื้นถิ่น' },
     ],
   },
   // ศิลปินแสดงสด ชื่อยักษ์หลังตัว (ผู้ใช้ 27 พ.ย. จากโปสเตอร์ Atom live at Thirdpark): ชื่อตัวหนาใหญ่เต็มกว้างสองบรรทัดเหลื่อมกัน
@@ -445,16 +448,16 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     sections: ['title', 'sub', 'kicker', 'rule', 'date', 'footer'],
     behind: ['title'],
     fields: [
-      { id: 'title', label: 'ชื่อศิลปิน', sample: 'Atom', max: 12 },
-      { id: 'sub', label: 'ชื่อเต็ม (ตัวเล็ก)', sample: 'อะตอม ชนกันต์', max: 30 },
-      { id: 'kicker', label: 'งาน / สถานที่', sample: 'LIVE AT THIRDPARK', max: 30 },
-      { id: 'date', label: 'วันที่ (ตัวเลข)', sample: '26', max: 3 },
-      { id: 'bullet1', label: 'วัน', sample: 'WEDNESDAY', max: 12 },
-      { id: 'bullet2', label: 'เดือน ปี', sample: 'NOV 2025', max: 14 },
-      { id: 'price1', label: 'ช่องทาง (ตัวเล็ก)', sample: 'FACEBOOK INSTAGRAM', max: 30 },
-      { id: 'footer', label: 'ชื่อร้าน', sample: 'THIRDPARK BAKE AND BAR', max: 30 },
-      { id: 'price', label: 'เบอร์โทร', sample: '089 703 7777', max: 16 },
-      { id: 'price2', label: 'LINE', sample: 'LINE OFFICIAL ACCOUNT @BAKEANDBAR', max: 40 },
+      { id: 'title', label: 'ชื่อศิลปิน', sample: 'Atom' },
+      { id: 'sub', label: 'ชื่อเต็ม (ตัวเล็ก)', sample: 'อะตอม ชนกันต์' },
+      { id: 'kicker', label: 'งาน / สถานที่', sample: 'LIVE AT THIRDPARK' },
+      { id: 'date', label: 'วันที่ (ตัวเลข)', sample: '26' },
+      { id: 'bullet1', label: 'วัน', sample: 'WEDNESDAY' },
+      { id: 'bullet2', label: 'เดือน ปี', sample: 'NOV 2025' },
+      { id: 'price1', label: 'ช่องทาง (ตัวเล็ก)', sample: 'FACEBOOK INSTAGRAM' },
+      { id: 'footer', label: 'ชื่อร้าน', sample: 'THIRDPARK BAKE AND BAR' },
+      { id: 'price', label: 'เบอร์โทร', sample: '089 703 7777' },
+      { id: 'price2', label: 'LINE', sample: 'LINE OFFICIAL ACCOUNT @BAKEANDBAR' },
     ],
   },
   // โปสเตอร์ดนตรี (ผู้ใช้ 25 พ.ย. จากตัวอย่าง Atlanta Jazz Festival / Nina Simone): ตัวบีบแคบตัวโต แผ่นป้าย ดาว ลูกศร เส้นจุด
@@ -467,11 +470,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top'],
     sections: ['date', 'sub', 'kicker', 'rule', 'title', 'footer'],
     fields: [
-      { id: 'date', label: 'วันที่', sample: '2 ธันวาคม 2569', max: 30 },
-      { id: 'sub', label: 'สถานที่', sample: 'ริมแม่น้ำเจ้าพระยา · กรุงเทพฯ', max: 40 },
-      { id: 'kicker', label: 'แนวเพลง / รายละเอียด', sample: 'Live Music • Soul • Jazz • Food', max: 60 },
-      { id: 'title', label: 'ชื่องาน', sample: 'Soul After Six', max: 24 },
-      { id: 'footer', label: 'บรรทัดท้าย', sample: 'เริ่ม 18:00 น. · เข้าชมฟรี', max: 48 },
+      { id: 'date', label: 'วันที่', sample: '2 ธันวาคม 2569' },
+      { id: 'sub', label: 'สถานที่', sample: 'ริมแม่น้ำเจ้าพระยา · กรุงเทพฯ' },
+      { id: 'kicker', label: 'แนวเพลง / รายละเอียด', sample: 'Live Music • Soul • Jazz • Food' },
+      { id: 'title', label: 'ชื่องาน', sample: 'Soul After Six' },
+      { id: 'footer', label: 'บรรทัดท้าย', sample: 'เริ่ม 18:00 น. · เข้าชมฟรี' },
     ],
   },
   {
@@ -483,11 +486,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['title', 'sub', 'kicker', 'date', 'footer'],
     fields: [
-      { id: 'title', label: 'ชื่อศิลปิน / ชื่องาน', sample: 'Soul After Six', max: 24 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'Live Music Night', max: 28 },
-      { id: 'kicker', label: 'สถานที่', sample: 'แสดงสด ริมแม่น้ำเจ้าพระยา กรุงเทพฯ', max: 48 },
-      { id: 'date', label: 'วันที่', sample: '2 ธันวาคม 2569', max: 30 },
-      { id: 'footer', label: 'บรรทัดท้าย', sample: 'ค่ำคืนแห่งเสียงเพลงโซลและแจ๊ส', max: 48 },
+      { id: 'title', label: 'ชื่อศิลปิน / ชื่องาน', sample: 'Soul After Six' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'Live Music Night' },
+      { id: 'kicker', label: 'สถานที่', sample: 'แสดงสด ริมแม่น้ำเจ้าพระยา กรุงเทพฯ' },
+      { id: 'date', label: 'วันที่', sample: '2 ธันวาคม 2569' },
+      { id: 'footer', label: 'บรรทัดท้าย', sample: 'ค่ำคืนแห่งเสียงเพลงโซลและแจ๊ส' },
     ],
   },
   {
@@ -499,9 +502,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['badge', 'title', 'sub'],
     fields: [
-      { id: 'badge', label: 'ป้ายโปร', sample: 'ลด 50%', max: 8 },
-      { id: 'title', label: 'หัวข้อ', sample: 'ทั้งร้าน วันนี้เท่านั้น', max: 30 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'ถึง 30 พ.ย. · สั่งทาง LINE ได้เลย', max: 48 },
+      { id: 'badge', label: 'ป้ายโปร', sample: 'ลด 50%' },
+      { id: 'title', label: 'หัวข้อ', sample: 'ทั้งร้าน วันนี้เท่านั้น' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'ถึง 30 พ.ย. · สั่งทาง LINE ได้เลย' },
     ],
   },
   {
@@ -514,9 +517,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['left', 'right', 'bottom', 'top'],
     sections: ['kicker', 'title', 'price'],
     fields: [
-      { id: 'kicker', label: 'ริบบิ้น', sample: 'NEW', max: 10 },
-      { id: 'title', label: 'ชื่อเมนู / สินค้า', sample: 'ต้มยำกุ้งน้ำข้น', max: 30 },
-      { id: 'price', label: 'ราคา', sample: '฿159', max: 8 },
+      { id: 'kicker', label: 'ริบบิ้น', sample: 'NEW' },
+      { id: 'title', label: 'ชื่อเมนู / สินค้า', sample: 'ต้มยำกุ้งน้ำข้น' },
+      { id: 'price', label: 'ราคา', sample: '฿159' },
     ],
   },
   {
@@ -528,10 +531,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['kicker', 'title', 'price', 'sub'],
     fields: [
-      { id: 'kicker', label: 'คำเกริ่น', sample: 'จานเด็ดวันนี้', max: 18 },
-      { id: 'title', label: 'ชื่อเมนู', sample: 'ข้าวซอยไก่', max: 26 },
-      { id: 'price', label: 'ราคา', sample: '฿89', max: 9 },
-      { id: 'sub', label: 'รายละเอียดเมนู', sample: 'หอมเครื่องแกง · เสิร์ฟพร้อมเครื่องเคียง', max: 44 },
+      { id: 'kicker', label: 'คำเกริ่น', sample: 'จานเด็ดวันนี้' },
+      { id: 'title', label: 'ชื่อเมนู', sample: 'ข้าวซอยไก่' },
+      { id: 'price', label: 'ราคา', sample: '฿89' },
+      { id: 'sub', label: 'รายละเอียดเมนู', sample: 'หอมเครื่องแกง · เสิร์ฟพร้อมเครื่องเคียง' },
     ],
   },
   {
@@ -543,8 +546,8 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['title', 'rule', 'sub'],
     fields: [
-      { id: 'title', label: 'หัวข้อ', sample: 'New Collection', max: 24 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'คอลเลกชันใหม่ ฤดูหนาว 2026', max: 40 },
+      { id: 'title', label: 'หัวข้อ', sample: 'New Collection' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'คอลเลกชันใหม่ ฤดูหนาว 2026' },
     ],
   },
   {
@@ -557,9 +560,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['badge', 'title', 'date'],
     fields: [
-      { id: 'badge', label: 'โปรโมชัน', sample: '1 แถม 1', max: 16 },
-      { id: 'title', label: 'ชื่อเมนู / สินค้า', sample: 'ชานมไข่มุก', max: 26 },
-      { id: 'date', label: 'วันโปร / เงื่อนไข', sample: 'เฉพาะวันพุธ', max: 28 },
+      { id: 'badge', label: 'โปรโมชัน', sample: '1 แถม 1' },
+      { id: 'title', label: 'ชื่อเมนู / สินค้า', sample: 'ชานมไข่มุก' },
+      { id: 'date', label: 'วันโปร / เงื่อนไข', sample: 'เฉพาะวันพุธ' },
     ],
   },
   {
@@ -571,9 +574,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['kicker', 'title', 'footer'],
     fields: [
-      { id: 'kicker', label: 'ป้ายเปิดตัว', sample: 'เมนูใหม่', max: 14 },
-      { id: 'title', label: 'ชื่อเมนู / สินค้า', sample: 'มัทฉะมะพร้าว', max: 28 },
-      { id: 'footer', label: 'ข้อความชวนลอง', sample: 'ลองได้แล้ววันนี้', max: 28 },
+      { id: 'kicker', label: 'ป้ายเปิดตัว', sample: 'เมนูใหม่' },
+      { id: 'title', label: 'ชื่อเมนู / สินค้า', sample: 'มัทฉะมะพร้าว' },
+      { id: 'footer', label: 'ข้อความชวนลอง', sample: 'ลองได้แล้ววันนี้' },
     ],
   },
   {
@@ -586,11 +589,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['title', 'bullet1', 'bullet2'],
     fields: [
-      { id: 'title', label: 'หัวข้อ', sample: 'เลือกไซซ์ที่ชอบ', max: 24 },
-      { id: 'bullet1', label: 'ตัวเลือก 1', sample: 'แก้วปกติ', max: 20 },
-      { id: 'price1', label: 'ราคา 1', sample: '฿65', max: 9 },
-      { id: 'bullet2', label: 'ตัวเลือก 2', sample: 'แก้วใหญ่', max: 20 },
-      { id: 'price2', label: 'ราคา 2', sample: '฿85', max: 9 },
+      { id: 'title', label: 'หัวข้อ', sample: 'เลือกไซซ์ที่ชอบ' },
+      { id: 'bullet1', label: 'ตัวเลือก 1', sample: 'แก้วปกติ' },
+      { id: 'price1', label: 'ราคา 1', sample: '฿65' },
+      { id: 'bullet2', label: 'ตัวเลือก 2', sample: 'แก้วใหญ่' },
+      { id: 'price2', label: 'ราคา 2', sample: '฿85' },
     ],
   },
   {
@@ -603,9 +606,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['left', 'right', 'top', 'bottom'],
     sections: ['title', 'badge', 'sub'],
     fields: [
-      { id: 'title', label: 'ชื่อสินค้า', sample: 'สว่านไร้สาย', max: 28 },
-      { id: 'badge', label: 'ตัวเลขและหน่วย', sample: '12 V', max: 12 },
-      { id: 'sub', label: 'คำอธิบายตัวเลข', sample: 'แรงดันแบตเตอรี่', max: 28 },
+      { id: 'title', label: 'ชื่อสินค้า', sample: 'สว่านไร้สาย' },
+      { id: 'badge', label: 'ตัวเลขและหน่วย', sample: '12 V' },
+      { id: 'sub', label: 'คำอธิบายตัวเลข', sample: 'แรงดันแบตเตอรี่' },
     ],
   },
   {
@@ -618,14 +621,14 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['title', 'bullet1', 'bullet2', 'bullet3', 'footer'],
     fields: [
-      { id: 'title', label: 'หัวข้อ', sample: 'ราคาชุดจัดเบรก', max: 24 },
-      { id: 'bullet1', label: 'จำนวนขั้นต่ำ 1', sample: '25–49 กล่อง', max: 20 },
-      { id: 'price1', label: 'ราคาต่อหน่วย 1', sample: '฿49', max: 9 },
-      { id: 'bullet2', label: 'จำนวนขั้นต่ำ 2', sample: '50–99 กล่อง', max: 20 },
-      { id: 'price2', label: 'ราคาต่อหน่วย 2', sample: '฿45', max: 9 },
-      { id: 'bullet3', label: 'จำนวนขั้นต่ำ 3', sample: '100 กล่องขึ้นไป', max: 20 },
-      { id: 'price3', label: 'ราคาต่อหน่วย 3', sample: '฿39', max: 9 },
-      { id: 'footer', label: 'เงื่อนไข / ช่องทางสั่ง', sample: 'ราคาต่อกล่อง · จองล่วงหน้า', max: 36 },
+      { id: 'title', label: 'หัวข้อ', sample: 'ราคาชุดจัดเบรก' },
+      { id: 'bullet1', label: 'จำนวนขั้นต่ำ 1', sample: '25–49 กล่อง' },
+      { id: 'price1', label: 'ราคาต่อหน่วย 1', sample: '฿49' },
+      { id: 'bullet2', label: 'จำนวนขั้นต่ำ 2', sample: '50–99 กล่อง' },
+      { id: 'price2', label: 'ราคาต่อหน่วย 2', sample: '฿45' },
+      { id: 'bullet3', label: 'จำนวนขั้นต่ำ 3', sample: '100 กล่องขึ้นไป' },
+      { id: 'price3', label: 'ราคาต่อหน่วย 3', sample: '฿39' },
+      { id: 'footer', label: 'เงื่อนไข / ช่องทางสั่ง', sample: 'ราคาต่อกล่อง · จองล่วงหน้า' },
     ],
   },
   {
@@ -637,9 +640,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['title', 'bullet1', 'bullet2'],
     fields: [
-      { id: 'title', label: 'ชื่อสินค้า', sample: 'ซอสผัดกะเพรา', max: 28 },
-      { id: 'bullet1', label: 'ป้ายรูปซ้าย', sample: 'ซอสพร้อมปรุง', max: 18 },
-      { id: 'bullet2', label: 'ป้ายรูปขวา', sample: 'ไอเดียเมนู', max: 18 },
+      { id: 'title', label: 'ชื่อสินค้า', sample: 'ซอสผัดกะเพรา' },
+      { id: 'bullet1', label: 'ป้ายรูปซ้าย', sample: 'ซอสพร้อมปรุง' },
+      { id: 'bullet2', label: 'ป้ายรูปขวา', sample: 'ไอเดียเมนู' },
     ],
   },
   {
@@ -651,10 +654,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['price', 'title', 'footer'],
     fields: [
-      { id: 'kicker', label: 'คำบนป้ายค่าส่ง', sample: 'ค่าส่งเริ่ม', max: 12 },
-      { id: 'price', label: 'ค่าส่ง', sample: '฿10', max: 9 },
-      { id: 'title', label: 'หัวข้อ', sample: 'ติ่มซำส่งถึงบ้าน', max: 26 },
-      { id: 'footer', label: 'ช่องทางสั่ง', sample: 'สั่งผ่าน LINE MAN', max: 30 },
+      { id: 'kicker', label: 'คำบนป้ายค่าส่ง', sample: 'ค่าส่งเริ่ม' },
+      { id: 'price', label: 'ค่าส่ง', sample: '฿10' },
+      { id: 'title', label: 'หัวข้อ', sample: 'ติ่มซำส่งถึงบ้าน' },
+      { id: 'footer', label: 'ช่องทางสั่ง', sample: 'สั่งผ่าน LINE MAN' },
     ],
   },
   {
@@ -666,9 +669,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['badge', 'title', 'footer'],
     fields: [
-      { id: 'badge', label: 'จำนวนในแพ็ก', sample: '2 ถุง', max: 12 },
-      { id: 'title', label: 'ชื่อสินค้า', sample: 'กาแฟคั่วบด', max: 26 },
-      { id: 'footer', label: 'ขนาดต่อชิ้น', sample: 'ถุงละ 250 กรัม', max: 26 },
+      { id: 'badge', label: 'จำนวนในแพ็ก', sample: '2 ถุง' },
+      { id: 'title', label: 'ชื่อสินค้า', sample: 'กาแฟคั่วบด' },
+      { id: 'footer', label: 'ขนาดต่อชิ้น', sample: 'ถุงละ 250 กรัม' },
     ],
   },
   {
@@ -681,10 +684,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['title', 'bullet1', 'bullet2', 'bullet3'],
     fields: [
-      { id: 'title', label: 'ชื่อสินค้า', sample: 'โคมไฟตั้งโต๊ะ', max: 26 },
-      { id: 'bullet1', label: 'จุดเด่นซ้าย', sample: 'ปรับองศาได้', max: 18 },
-      { id: 'bullet2', label: 'จุดเด่นขวา', sample: 'แสง 3 ระดับ', max: 18 },
-      { id: 'bullet3', label: 'จุดเด่นด้านล่าง', sample: 'ชาร์จ USB-C', max: 18 },
+      { id: 'title', label: 'ชื่อสินค้า', sample: 'โคมไฟตั้งโต๊ะ' },
+      { id: 'bullet1', label: 'จุดเด่นซ้าย', sample: 'ปรับองศาได้' },
+      { id: 'bullet2', label: 'จุดเด่นขวา', sample: 'แสง 3 ระดับ' },
+      { id: 'bullet3', label: 'จุดเด่นด้านล่าง', sample: 'ชาร์จ USB-C' },
     ],
   },
   {
@@ -698,8 +701,8 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['title', 'sub'],
     fields: [
-      { id: 'title', label: 'คำถามเปิดเรื่อง', sample: 'ชงกาแฟให้นุ่มขึ้นยังไง?', max: 44 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'ลองชงให้ดู', max: 28 },
+      { id: 'title', label: 'คำถามเปิดเรื่อง', sample: 'ชงกาแฟให้นุ่มขึ้นยังไง?' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'ลองชงให้ดู' },
     ],
   },
   {
@@ -711,9 +714,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['badge', 'title', 'sub'],
     fields: [
-      { id: 'badge', label: 'ป้ายของแถม', sample: 'แถมฟรี!', max: 12 },
-      { id: 'title', label: 'ของแถม', sample: 'แก้วเชค 1 ใบ', max: 24 },
-      { id: 'sub', label: 'เงื่อนไขรับของแถม', sample: 'เมื่อซื้อครบ ฿999', max: 32 },
+      { id: 'badge', label: 'ป้ายของแถม', sample: 'แถมฟรี!' },
+      { id: 'title', label: 'ของแถม', sample: 'แก้วเชค 1 ใบ' },
+      { id: 'sub', label: 'เงื่อนไขรับของแถม', sample: 'เมื่อซื้อครบ ฿999' },
     ],
   },
   {
@@ -725,11 +728,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['badge', 'title', 'price', 'sub'],
     fields: [
-      { id: 'badge', label: 'ป้ายโปร', sample: 'ซื้อ 1 แถม 1', max: 14 },
-      { id: 'title', label: 'หัวข้อ', sample: 'เซ็ตสุดคุ้ม วันนี้เท่านั้น', max: 28 },
-      { id: 'oldPrice', label: 'ราคาเดิม (ขีดฆ่า)', sample: '฿590', max: 10 },
-      { id: 'price', label: 'ราคาพิเศษ', sample: '฿299', max: 10 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'ส่งฟรีทั่วไทย · สั่งทาง LINE ได้เลย', max: 48 },
+      { id: 'badge', label: 'ป้ายโปร', sample: 'ซื้อ 1 แถม 1' },
+      { id: 'title', label: 'หัวข้อ', sample: 'เซ็ตสุดคุ้ม วันนี้เท่านั้น' },
+      { id: 'oldPrice', label: 'ราคาเดิม (ขีดฆ่า)', sample: '฿590' },
+      { id: 'price', label: 'ราคาพิเศษ', sample: '฿299' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'ส่งฟรีทั่วไทย · สั่งทาง LINE ได้เลย' },
     ],
   },
   {
@@ -741,12 +744,12 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['left', 'right', 'bottom', 'top'],
     sections: ['kicker', 'title', 'bullet1', 'bullet2', 'bullet3', 'price'],
     fields: [
-      { id: 'kicker', label: 'ริบบิ้น', sample: 'ขายดีอันดับ 1', max: 14 },
-      { id: 'title', label: 'ชื่อสินค้า / หัวข้อ', sample: 'สูตรเข้มข้น คุ้มกว่าเดิม', max: 26 },
-      { id: 'bullet1', label: 'จุดเด่น 1', sample: 'วัตถุดิบพรีเมียม แท้ 100%', max: 28 },
-      { id: 'bullet2', label: 'จุดเด่น 2', sample: 'ผลิตสดใหม่ทุกวัน ปลอดภัย', max: 28 },
-      { id: 'bullet3', label: 'จุดเด่น 3', sample: 'ส่งไว พร้อมเก็บเงินปลายทาง', max: 28 },
-      { id: 'price', label: 'ราคา (ไม่ใส่ก็ได้)', sample: '฿199', max: 10 },
+      { id: 'kicker', label: 'ริบบิ้น', sample: 'ขายดีอันดับ 1' },
+      { id: 'title', label: 'ชื่อสินค้า / หัวข้อ', sample: 'สูตรเข้มข้น คุ้มกว่าเดิม' },
+      { id: 'bullet1', label: 'จุดเด่น 1', sample: 'วัตถุดิบพรีเมียม แท้ 100%' },
+      { id: 'bullet2', label: 'จุดเด่น 2', sample: 'ผลิตสดใหม่ทุกวัน ปลอดภัย' },
+      { id: 'bullet3', label: 'จุดเด่น 3', sample: 'ส่งไว พร้อมเก็บเงินปลายทาง' },
+      { id: 'price', label: 'ราคา (ไม่ใส่ก็ได้)', sample: '฿199' },
     ],
   },
   {
@@ -757,9 +760,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['badge', 'title', 'footer'],
     fields: [
-      { id: 'badge', label: 'ป้ายลดมุมบน', sample: 'ลด 30%', max: 12 },
-      { id: 'title', label: 'หัวข้อสินค้า', sample: 'พร้อมส่ง ของแท้ 100%', max: 26 },
-      { id: 'footer', label: 'แถบโปรด้านล่าง', sample: 'ส่งฟรีทั่วไทย · เก็บเงินปลายทาง', max: 42 },
+      { id: 'badge', label: 'ป้ายลดมุมบน', sample: 'ลด 30%' },
+      { id: 'title', label: 'หัวข้อสินค้า', sample: 'พร้อมส่ง ของแท้ 100%' },
+      { id: 'footer', label: 'แถบโปรด้านล่าง', sample: 'ส่งฟรีทั่วไทย · เก็บเงินปลายทาง' },
     ],
   },
   {
@@ -771,11 +774,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['kicker', 'title', 'price', 'sub'],
     fields: [
-      { id: 'kicker', label: 'ป้ายสั้น', sample: 'เมนูแนะนำ', max: 14 },
-      { id: 'title', label: 'ชื่อเมนู / สินค้า', sample: 'ชานมไข่มุกไต้หวัน', max: 26 },
-      { id: 'oldPrice', label: 'คำบนราคา', sample: 'เริ่มต้น', max: 10 },
-      { id: 'price', label: 'ราคา', sample: '฿35.-', max: 10 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'ท็อปปิ้งจุกๆ สดใหม่ทุกแก้ว', max: 44 },
+      { id: 'kicker', label: 'ป้ายสั้น', sample: 'เมนูแนะนำ' },
+      { id: 'title', label: 'ชื่อเมนู / สินค้า', sample: 'ชานมไข่มุกไต้หวัน' },
+      { id: 'oldPrice', label: 'คำบนราคา', sample: 'เริ่มต้น' },
+      { id: 'price', label: 'ราคา', sample: '฿35.-' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'ท็อปปิ้งจุกๆ สดใหม่ทุกแก้ว' },
     ],
   },
   {
@@ -787,14 +790,14 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['left', 'right', 'bottom', 'top'],
     sections: ['title', 'bullet1', 'bullet2', 'bullet3', 'footer'],
     fields: [
-      { id: 'title', label: 'หัวข้อ', sample: 'เมนูขายดี', max: 20 },
-      { id: 'bullet1', label: 'รายการ 1', sample: 'ข้าวกะเพราเนื้อวากิว', max: 26 },
-      { id: 'price1', label: 'ราคา 1', sample: '฿129', max: 8 },
-      { id: 'bullet2', label: 'รายการ 2', sample: 'ข้าวไข่ข้นกุ้งกระเทียม', max: 26 },
-      { id: 'price2', label: 'ราคา 2', sample: '฿119', max: 8 },
-      { id: 'bullet3', label: 'รายการ 3', sample: 'ชาไทยเย็นสูตรเข้มข้น', max: 26 },
-      { id: 'price3', label: 'ราคา 3', sample: '฿55', max: 8 },
-      { id: 'footer', label: 'ช่องทางสั่งซื้อ', sample: 'สั่งล่วงหน้า LINE @yourshop', max: 42 },
+      { id: 'title', label: 'หัวข้อ', sample: 'เมนูขายดี' },
+      { id: 'bullet1', label: 'รายการ 1', sample: 'ข้าวกะเพราเนื้อวากิว' },
+      { id: 'price1', label: 'ราคา 1', sample: '฿129' },
+      { id: 'bullet2', label: 'รายการ 2', sample: 'ข้าวไข่ข้นกุ้งกระเทียม' },
+      { id: 'price2', label: 'ราคา 2', sample: '฿119' },
+      { id: 'bullet3', label: 'รายการ 3', sample: 'ชาไทยเย็นสูตรเข้มข้น' },
+      { id: 'price3', label: 'ราคา 3', sample: '฿55' },
+      { id: 'footer', label: 'ช่องทางสั่งซื้อ', sample: 'สั่งล่วงหน้า LINE @yourshop' },
     ],
   },
   {
@@ -807,10 +810,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['badge', 'title', 'sub', 'footer'],
     fields: [
-      { id: 'badge', label: 'ป้ายค่าส่ง', sample: 'ค่าส่งเริ่ม 10.-', max: 18 },
-      { id: 'title', label: 'หัวข้อ', sample: 'อร่อยส่งตรงถึงหน้าบ้าน', max: 28 },
-      { id: 'sub', label: 'แอป / ช่องทาง (คั่นด้วย ·)', sample: 'GrabFood · LINE MAN · ShopeeFood', max: 48 },
-      { id: 'footer', label: 'LINE / เบอร์โทร', sample: 'LINE @yourshop · โทร 089-123-4567', max: 48 },
+      { id: 'badge', label: 'ป้ายค่าส่ง', sample: 'ค่าส่งเริ่ม 10.-' },
+      { id: 'title', label: 'หัวข้อ', sample: 'อร่อยส่งตรงถึงหน้าบ้าน' },
+      { id: 'sub', label: 'แอป / ช่องทาง (คั่นด้วย ·)', sample: 'GrabFood · LINE MAN · ShopeeFood' },
+      { id: 'footer', label: 'LINE / เบอร์โทร', sample: 'LINE @yourshop · โทร 089-123-4567' },
     ],
   },
   {
@@ -823,10 +826,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['kicker', 'badge', 'title', 'date'],
     fields: [
-      { id: 'kicker', label: 'ริบบิ้นแคมเปญ', sample: 'MEGA FLASH SALE', max: 20 },
-      { id: 'badge', label: 'ตัวเลขเด่น', sample: '11.11', max: 10 },
-      { id: 'title', label: 'หัวข้อโปร', sample: 'ลดสูงสุด 50% ทั้งร้าน', max: 28 },
-      { id: 'date', label: 'วันที่ / เงื่อนไข', sample: '11–13 พ.ย. · เก็บโค้ดเลย', max: 36 },
+      { id: 'kicker', label: 'ริบบิ้นแคมเปญ', sample: 'MEGA FLASH SALE' },
+      { id: 'badge', label: 'ตัวเลขเด่น', sample: '11.11' },
+      { id: 'title', label: 'หัวข้อโปร', sample: 'ลดสูงสุด 50% ทั้งร้าน' },
+      { id: 'date', label: 'วันที่ / เงื่อนไข', sample: '11–13 พ.ย. · เก็บโค้ดเลย' },
     ],
   },
   {
@@ -838,10 +841,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['title', 'badge', 'sub'],
     fields: [
-      { id: 'title', label: 'หัวข้อ', sample: 'เก็บโค้ดลดเพิ่มทันที', max: 28 },
-      { id: 'badge', label: 'มูลค่าส่วนลด', sample: 'ลด ฿100', max: 12 },
-      { id: 'accent', label: 'โค้ดส่วนลด', sample: 'SAVE100', max: 14 },
-      { id: 'sub', label: 'เงื่อนไข', sample: 'เมื่อช้อปครบ ฿499 · ส่งฟรีทั่วไทย', max: 48 },
+      { id: 'title', label: 'หัวข้อ', sample: 'เก็บโค้ดลดเพิ่มทันที' },
+      { id: 'badge', label: 'มูลค่าส่วนลด', sample: 'ลด ฿100' },
+      { id: 'accent', label: 'โค้ดส่วนลด', sample: 'SAVE100' },
+      { id: 'sub', label: 'เงื่อนไข', sample: 'เมื่อช้อปครบ ฿499 · ส่งฟรีทั่วไทย' },
     ],
   },
   {
@@ -854,9 +857,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['kicker', 'title', 'sub'],
     fields: [
-      { id: 'kicker', label: 'คะแนนรีวิว', sample: '★★★★★ 4.9/5', max: 16 },
-      { id: 'title', label: 'คำป้ายยา', sample: 'เจอแล้ว! ตัวนี้ใช้ดีมาก', max: 28 },
-      { id: 'sub', label: 'คำรีวิวสั้น', sample: 'หอมละมุน ไม่หวานเลี่ยน ซื้อซ้ำแน่นอน', max: 48 },
+      { id: 'kicker', label: 'คะแนนรีวิว', sample: '★★★★★ 4.9/5' },
+      { id: 'title', label: 'คำป้ายยา', sample: 'เจอแล้ว! ตัวนี้ใช้ดีมาก' },
+      { id: 'sub', label: 'คำรีวิวสั้น', sample: 'หอมละมุน ไม่หวานเลี่ยน ซื้อซ้ำแน่นอน' },
     ],
   },
   // ---------- อีก 20 แบบกราฟิก (จากงานวิจัยโฆษณาอาหาร & อีคอมเมิร์ซไทย 76 ชิ้น) ----------
@@ -870,10 +873,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['badge', 'title', 'price', 'sub'],
     fields: [
-      { id: 'badge', label: 'ตราประทับ', sample: 'พรีเมียม', max: 10 },
-      { id: 'title', label: 'ชื่อเมนู', sample: 'แซลมอนซาชิมิสด', max: 26 },
-      { id: 'price', label: 'ราคา', sample: 'เริ่ม ฿99.-', max: 12 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'แล่สดใหม่ทุกวัน นำเข้าจากนอร์เวย์', max: 44 },
+      { id: 'badge', label: 'ตราประทับ', sample: 'พรีเมียม' },
+      { id: 'title', label: 'ชื่อเมนู', sample: 'แซลมอนซาชิมิสด' },
+      { id: 'price', label: 'ราคา', sample: 'เริ่ม ฿99.-' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'แล่สดใหม่ทุกวัน นำเข้าจากนอร์เวย์' },
     ],
   },
   {
@@ -886,11 +889,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['kicker', 'title', 'price', 'sub'],
     fields: [
-      { id: 'kicker', label: 'ป้ายหัวเรื่อง', sample: 'CHEF SPECIAL', max: 18 },
-      { id: 'title', label: 'ชื่อเมนู', sample: 'ริบอายสเต๊กย่างถ่าน', max: 26 },
-      { id: 'oldPrice', label: 'ราคาเดิม (ขีดฆ่า)', sample: '฿499', max: 10 },
-      { id: 'price', label: 'ราคาพิเศษ', sample: '฿389', max: 10 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'เสิร์ฟพร้อมซอสพริกไทยดำโฮมเมด', max: 44 },
+      { id: 'kicker', label: 'ป้ายหัวเรื่อง', sample: 'CHEF SPECIAL' },
+      { id: 'title', label: 'ชื่อเมนู', sample: 'ริบอายสเต๊กย่างถ่าน' },
+      { id: 'oldPrice', label: 'ราคาเดิม (ขีดฆ่า)', sample: '฿499' },
+      { id: 'price', label: 'ราคาพิเศษ', sample: '฿389' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'เสิร์ฟพร้อมซอสพริกไทยดำโฮมเมด' },
     ],
   },
   {
@@ -903,10 +906,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['badge', 'title', 'price', 'sub'],
     fields: [
-      { id: 'badge', label: 'ป้ายกลม', sample: 'อบสดใหม่', max: 12 },
-      { id: 'title', label: 'ชื่อเมนู / ขนม', sample: 'ครัวซองต์เนยสดฝรั่งเศส', max: 28 },
-      { id: 'price', label: 'ราคา', sample: 'ชิ้นละ ฿65', max: 12 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'หอมเนยแท้ กรอบนอกนุ่มในทุกเช้า', max: 44 },
+      { id: 'badge', label: 'ป้ายกลม', sample: 'อบสดใหม่' },
+      { id: 'title', label: 'ชื่อเมนู / ขนม', sample: 'ครัวซองต์เนยสดฝรั่งเศส' },
+      { id: 'price', label: 'ราคา', sample: 'ชิ้นละ ฿65' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'หอมเนยแท้ กรอบนอกนุ่มในทุกเช้า' },
     ],
   },
   {
@@ -919,11 +922,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['title', 'bullet1', 'bullet2', 'bullet3', 'price'],
     fields: [
-      { id: 'title', label: 'ชื่อเครื่องดื่ม', sample: 'ชานมไต้หวันไข่มุกหนึบ', max: 26 },
-      { id: 'bullet1', label: 'ท็อปปิ้ง 1', sample: 'ไข่มุกทอง', max: 14 },
-      { id: 'bullet2', label: 'ท็อปปิ้ง 2', sample: 'พุดดิ้งนม', max: 14 },
-      { id: 'bullet3', label: 'ท็อปปิ้ง 3', sample: 'ครีมชีส', max: 14 },
-      { id: 'price', label: 'ราคา', sample: 'แก้วละ ฿45', max: 12 },
+      { id: 'title', label: 'ชื่อเครื่องดื่ม', sample: 'ชานมไต้หวันไข่มุกหนึบ' },
+      { id: 'bullet1', label: 'ท็อปปิ้ง 1', sample: 'ไข่มุกทอง' },
+      { id: 'bullet2', label: 'ท็อปปิ้ง 2', sample: 'พุดดิ้งนม' },
+      { id: 'bullet3', label: 'ท็อปปิ้ง 3', sample: 'ครีมชีส' },
+      { id: 'price', label: 'ราคา', sample: 'แก้วละ ฿45' },
     ],
   },
   {
@@ -936,10 +939,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['kicker', 'price', 'badge', 'footer'],
     fields: [
-      { id: 'kicker', label: 'หัวข้อบุฟเฟต์', sample: 'บุฟเฟต์อิ่มไม่อั้น', max: 20 },
-      { id: 'price', label: 'ราคาต่อหัว', sample: '฿299', max: 10 },
-      { id: 'badge', label: 'เงื่อนไข / เวลา', sample: 'NET · ทานได้ 90 นาที', max: 24 },
-      { id: 'footer', label: 'ช่องทางจอง', sample: 'จองโต๊ะ LINE @yourshop', max: 38 },
+      { id: 'kicker', label: 'หัวข้อบุฟเฟต์', sample: 'บุฟเฟต์อิ่มไม่อั้น' },
+      { id: 'price', label: 'ราคาต่อหัว', sample: '฿299' },
+      { id: 'badge', label: 'เงื่อนไข / เวลา', sample: 'NET · ทานได้ 90 นาที' },
+      { id: 'footer', label: 'ช่องทางจอง', sample: 'จองโต๊ะ LINE @yourshop' },
     ],
   },
   {
@@ -952,11 +955,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['kicker', 'title', 'price', 'date'],
     fields: [
-      { id: 'kicker', label: 'ป้ายเซ็ต', sample: 'SET สุดคุ้ม', max: 14 },
-      { id: 'title', label: 'รายการในเซ็ต', sample: 'ข้าวหน้าเนื้อ + ซุป + ชาเขียว', max: 30 },
-      { id: 'oldPrice', label: 'ราคาปกติ (ขีดฆ่า)', sample: '฿240', max: 10 },
-      { id: 'price', label: 'ราคาเซ็ต', sample: '฿179', max: 10 },
-      { id: 'date', label: 'ช่วงเวลา / เงื่อนไข', sample: '11:00–14:00 น. ทุกวัน', max: 28 },
+      { id: 'kicker', label: 'ป้ายเซ็ต', sample: 'SET สุดคุ้ม' },
+      { id: 'title', label: 'รายการในเซ็ต', sample: 'ข้าวหน้าเนื้อ + ซุป + ชาเขียว' },
+      { id: 'oldPrice', label: 'ราคาปกติ (ขีดฆ่า)', sample: '฿240' },
+      { id: 'price', label: 'ราคาเซ็ต', sample: '฿179' },
+      { id: 'date', label: 'ช่วงเวลา / เงื่อนไข', sample: '11:00–14:00 น. ทุกวัน' },
     ],
   },
   {
@@ -970,10 +973,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['kicker', 'title', 'badge', 'footer'],
     fields: [
-      { id: 'kicker', label: 'ป้ายธง', sample: 'GRAND OPENING', max: 18 },
-      { id: 'title', label: 'ประกาศเปิดร้าน', sample: 'เปิดแล้ววันนี้! สาขาสีลม', max: 28 },
-      { id: 'badge', label: 'โปรเปิดร้าน', sample: 'ฟรีเครื่องดื่มทุกโต๊ะ', max: 24 },
-      { id: 'footer', label: 'เวลาเปิดบริการ', sample: 'เปิดทุกวัน 10:00–21:00 น.', max: 38 },
+      { id: 'kicker', label: 'ป้ายธง', sample: 'GRAND OPENING' },
+      { id: 'title', label: 'ประกาศเปิดร้าน', sample: 'เปิดแล้ววันนี้! สาขาสีลม' },
+      { id: 'badge', label: 'โปรเปิดร้าน', sample: 'ฟรีเครื่องดื่มทุกโต๊ะ' },
+      { id: 'footer', label: 'เวลาเปิดบริการ', sample: 'เปิดทุกวัน 10:00–21:00 น.' },
     ],
   },
   {
@@ -986,11 +989,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['title', 'bullet1', 'bullet2', 'price', 'footer'],
     fields: [
-      { id: 'title', label: 'หัวข้อบริการ', sample: 'รับจัด Snack Box & ข้าวกล่อง', max: 30 },
-      { id: 'bullet1', label: 'เงื่อนไข 1', sample: 'ขั้นต่ำ 20 กล่อง', max: 18 },
-      { id: 'bullet2', label: 'เงื่อนไข 2', sample: 'ส่งฟรีในพื้นที่', max: 18 },
-      { id: 'price', label: 'ราคาเริ่มต้น', sample: 'เริ่ม ฿39.-', max: 12 },
-      { id: 'footer', label: 'ติดต่อสั่ง', sample: 'สั่งล่วงหน้า โทร 089-123-4567', max: 42 },
+      { id: 'title', label: 'หัวข้อบริการ', sample: 'รับจัด Snack Box & ข้าวกล่อง' },
+      { id: 'bullet1', label: 'เงื่อนไข 1', sample: 'ขั้นต่ำ 20 กล่อง' },
+      { id: 'bullet2', label: 'เงื่อนไข 2', sample: 'ส่งฟรีในพื้นที่' },
+      { id: 'price', label: 'ราคาเริ่มต้น', sample: 'เริ่ม ฿39.-' },
+      { id: 'footer', label: 'ติดต่อสั่ง', sample: 'สั่งล่วงหน้า โทร 089-123-4567' },
     ],
   },
   {
@@ -1004,11 +1007,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['title', 'bullet1', 'bullet2', 'bullet3', 'sub'],
     fields: [
-      { id: 'title', label: 'ชื่อสินค้า', sample: 'นมถั่วเหลืองออร์แกนิก 100%', max: 28 },
-      { id: 'bullet1', label: 'จุดเด่น 1', sample: '0% น้ำตาล', max: 14 },
-      { id: 'bullet2', label: 'จุดเด่น 2', sample: 'โปรตีนสูง', max: 14 },
-      { id: 'bullet3', label: 'จุดเด่น 3', sample: 'ไม่ใส่สาร', max: 14 },
-      { id: 'sub', label: 'บรรทัดรอง', sample: 'คั้นสดใหม่ทุกวัน หอมมันธรรมชาติ', max: 44 },
+      { id: 'title', label: 'ชื่อสินค้า', sample: 'นมถั่วเหลืองออร์แกนิก 100%' },
+      { id: 'bullet1', label: 'จุดเด่น 1', sample: '0% น้ำตาล' },
+      { id: 'bullet2', label: 'จุดเด่น 2', sample: 'โปรตีนสูง' },
+      { id: 'bullet3', label: 'จุดเด่น 3', sample: 'ไม่ใส่สาร' },
+      { id: 'sub', label: 'บรรทัดรอง', sample: 'คั้นสดใหม่ทุกวัน หอมมันธรรมชาติ' },
     ],
   },
   {
@@ -1022,10 +1025,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['badge', 'title', 'price', 'footer'],
     fields: [
-      { id: 'badge', label: 'ตรารับรอง / แพ็ก', sample: 'แพ็กสุญญากาศ', max: 16 },
-      { id: 'title', label: 'ชื่อสินค้า', sample: 'หมูแดดเดียว ต้นตำรับ', max: 28 },
-      { id: 'price', label: 'ขนาดและราคา', sample: '500ก. ฿200', max: 12 },
-      { id: 'footer', label: 'การเก็บรักษา / จัดส่ง', sample: 'เก็บเย็นได้ 30 วัน · ส่งทั่วไทย', max: 42 },
+      { id: 'badge', label: 'ตรารับรอง / แพ็ก', sample: 'แพ็กสุญญากาศ' },
+      { id: 'title', label: 'ชื่อสินค้า', sample: 'หมูแดดเดียว ต้นตำรับ' },
+      { id: 'price', label: 'ขนาดและราคา', sample: '500ก. ฿200' },
+      { id: 'footer', label: 'การเก็บรักษา / จัดส่ง', sample: 'เก็บเย็นได้ 30 วัน · ส่งทั่วไทย' },
     ],
   },
   {
@@ -1039,10 +1042,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['kicker', 'badge', 'title', 'date'],
     fields: [
-      { id: 'kicker', label: 'ป้ายแคมเปญ', sample: 'PAYDAY SALE', max: 16 },
-      { id: 'badge', label: 'ส่วนลดเด่น', sample: 'ลด 70%', max: 10 },
-      { id: 'title', label: 'ข้อความโปร', sample: 'ส่งฟรีไม่มีขั้นต่ำทั้งร้าน', max: 28 },
-      { id: 'date', label: 'ระยะเวลาโปร', sample: '25–31 พ.ย. นี้เท่านั้น', max: 28 },
+      { id: 'kicker', label: 'ป้ายแคมเปญ', sample: 'PAYDAY SALE' },
+      { id: 'badge', label: 'ส่วนลดเด่น', sample: 'ลด 70%' },
+      { id: 'title', label: 'ข้อความโปร', sample: 'ส่งฟรีไม่มีขั้นต่ำทั้งร้าน' },
+      { id: 'date', label: 'ระยะเวลาโปร', sample: '25–31 พ.ย. นี้เท่านั้น' },
     ],
   },
   {
@@ -1056,10 +1059,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['badge', 'kicker', 'footer', 'price'],
     fields: [
-      { id: 'badge', label: 'มุมบนซ้าย (ลด%)', sample: 'ลด 25%', max: 10 },
-      { id: 'kicker', label: 'มุมบนขวา (การันตี)', sample: 'ของแท้ 100%', max: 14 },
-      { id: 'footer', label: 'มุมล่างซ้าย (ส่ง)', sample: 'ส่งด่วน 24 ชม.', max: 20 },
-      { id: 'price', label: 'มุมล่างขวา (ราคา)', sample: '฿199.-', max: 10 },
+      { id: 'badge', label: 'มุมบนซ้าย (ลด%)', sample: 'ลด 25%' },
+      { id: 'kicker', label: 'มุมบนขวา (การันตี)', sample: 'ของแท้ 100%' },
+      { id: 'footer', label: 'มุมล่างซ้าย (ส่ง)', sample: 'ส่งด่วน 24 ชม.' },
+      { id: 'price', label: 'มุมล่างขวา (ราคา)', sample: '฿199.-' },
     ],
   },
   {
@@ -1072,10 +1075,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['title', 'bullet1', 'bullet2', 'sub'],
     fields: [
-      { id: 'title', label: 'หัวข้อผลลัพธ์', sample: 'เห็นผลชัดเจนใน 7 วัน', max: 26 },
-      { id: 'bullet1', label: 'ป้ายซ้าย', sample: 'ก่อนใช้', max: 14 },
-      { id: 'bullet2', label: 'ป้ายขวา', sample: 'หลังใช้', max: 14 },
-      { id: 'sub', label: 'คำยืนยันด้านล่าง', sample: 'รีวิวจากผู้ใช้จริงกว่า 1,000+ ราย', max: 42 },
+      { id: 'title', label: 'หัวข้อผลลัพธ์', sample: 'เห็นผลชัดเจนใน 7 วัน' },
+      { id: 'bullet1', label: 'ป้ายซ้าย', sample: 'ก่อนใช้' },
+      { id: 'bullet2', label: 'ป้ายขวา', sample: 'หลังใช้' },
+      { id: 'sub', label: 'คำยืนยันด้านล่าง', sample: 'รีวิวจากผู้ใช้จริงกว่า 1,000+ ราย' },
     ],
   },
   {
@@ -1089,11 +1092,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['left', 'right', 'bottom', 'top'],
     sections: ['title', 'bullet1', 'bullet2', 'bullet3', 'sub'],
     fields: [
-      { id: 'title', label: 'หัวข้อ', sample: 'ใช้ง่ายๆ แค่ 3 ขั้นตอน', max: 26 },
-      { id: 'bullet1', label: 'ขั้นตอน 1', sample: 'ฉีกซองเทใส่แก้ว', max: 24 },
-      { id: 'bullet2', label: 'ขั้นตอน 2', sample: 'เติมน้ำเย็นคนให้ละลาย', max: 24 },
-      { id: 'bullet3', label: 'ขั้นตอน 3', sample: 'พร้อมดื่มอร่อยสดชื่น', max: 24 },
-      { id: 'sub', label: 'คำแนะนำเพิ่ม', sample: 'ทานวันละ 1 ซอง เช้าหรือก่อนนอน', max: 44 },
+      { id: 'title', label: 'หัวข้อ', sample: 'ใช้ง่ายๆ แค่ 3 ขั้นตอน' },
+      { id: 'bullet1', label: 'ขั้นตอน 1', sample: 'ฉีกซองเทใส่แก้ว' },
+      { id: 'bullet2', label: 'ขั้นตอน 2', sample: 'เติมน้ำเย็นคนให้ละลาย' },
+      { id: 'bullet3', label: 'ขั้นตอน 3', sample: 'พร้อมดื่มอร่อยสดชื่น' },
+      { id: 'sub', label: 'คำแนะนำเพิ่ม', sample: 'ทานวันละ 1 ซอง เช้าหรือก่อนนอน' },
     ],
   },
   {
@@ -1106,11 +1109,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['title', 'bullet1', 'bullet2', 'bullet3', 'footer'],
     fields: [
-      { id: 'title', label: 'ชื่อสินค้า / รุ่น', sample: 'โคมไฟโซลาร์เซลล์ PRO', max: 26 },
-      { id: 'bullet1', label: 'สเปก 1 (ตัวเลข เว้นวรรค คำอธิบาย)', sample: '200W สว่างจ้า', max: 18 },
-      { id: 'bullet2', label: 'สเปก 2 (ตัวเลข เว้นวรรค คำอธิบาย)', sample: 'IP67 กันน้ำฝน', max: 18 },
-      { id: 'bullet3', label: 'สเปก 3 (ตัวเลข เว้นวรรค คำอธิบาย)', sample: '12ชม. เปิดทั้งคืน', max: 18 },
-      { id: 'footer', label: 'ปุ่มกระตุ้นคลิก', sample: 'สั่งซื้อเลย ▸', max: 22 },
+      { id: 'title', label: 'ชื่อสินค้า / รุ่น', sample: 'โคมไฟโซลาร์เซลล์ PRO' },
+      { id: 'bullet1', label: 'สเปก 1 (ตัวเลข เว้นวรรค คำอธิบาย)', sample: '200W สว่างจ้า' },
+      { id: 'bullet2', label: 'สเปก 2 (ตัวเลข เว้นวรรค คำอธิบาย)', sample: 'IP67 กันน้ำฝน' },
+      { id: 'bullet3', label: 'สเปก 3 (ตัวเลข เว้นวรรค คำอธิบาย)', sample: '12ชม. เปิดทั้งคืน' },
+      { id: 'footer', label: 'ปุ่มกระตุ้นคลิก', sample: 'สั่งซื้อเลย ▸' },
     ],
   },
   {
@@ -1124,10 +1127,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['left', 'right', 'top', 'bottom'],
     sections: ['price', 'title', 'sub'],
     fields: [
-      { id: 'kicker', label: 'แท็กบนป้าย', sample: 'NEW', max: 8 },
-      { id: 'price', label: 'ราคาบนป้ายห้อย', sample: '฿390.-', max: 10 },
-      { id: 'title', label: 'หัวข้อสินค้า', sample: 'คอลเลกชันใหม่ ใส่สบายทุกวัน', max: 30 },
-      { id: 'sub', label: 'สี / ไซซ์ที่มี', sample: 'มี 4 สี · ไซซ์ S–XL พร้อมส่ง', max: 40 },
+      { id: 'kicker', label: 'แท็กบนป้าย', sample: 'NEW' },
+      { id: 'price', label: 'ราคาบนป้ายห้อย', sample: '฿390.-' },
+      { id: 'title', label: 'หัวข้อสินค้า', sample: 'คอลเลกชันใหม่ ใส่สบายทุกวัน' },
+      { id: 'sub', label: 'สี / ไซซ์ที่มี', sample: 'มี 4 สี · ไซซ์ S–XL พร้อมส่ง' },
     ],
   },
   {
@@ -1141,11 +1144,11 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['left', 'right', 'bottom', 'top'],
     sections: ['badge', 'title', 'bullet1', 'bullet2', 'footer'],
     fields: [
-      { id: 'badge', label: 'โล่รับประกัน', sample: 'รับประกัน 1 ปี', max: 16 },
-      { id: 'title', label: 'หัวข้อความมั่นใจ', sample: 'ของแท้ 100% มั่นใจได้', max: 30 },
-      { id: 'bullet1', label: 'จุดยืนยัน 1', sample: 'มี อย. รับรอง', max: 18 },
-      { id: 'bullet2', label: 'จุดยืนยัน 2', sample: 'เปลี่ยนคืนได้ใน 7 วัน', max: 22 },
-      { id: 'footer', label: 'ช่องทางปรึกษา', sample: 'ปรึกษาฟรี LINE @yourshop', max: 38 },
+      { id: 'badge', label: 'โล่รับประกัน', sample: 'รับประกัน 1 ปี' },
+      { id: 'title', label: 'หัวข้อความมั่นใจ', sample: 'ของแท้ 100% มั่นใจได้' },
+      { id: 'bullet1', label: 'จุดยืนยัน 1', sample: 'มี อย. รับรอง' },
+      { id: 'bullet2', label: 'จุดยืนยัน 2', sample: 'เปลี่ยนคืนได้ใน 7 วัน' },
+      { id: 'footer', label: 'ช่องทางปรึกษา', sample: 'ปรึกษาฟรี LINE @yourshop' },
     ],
   },
   {
@@ -1159,9 +1162,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom', 'left', 'right'],
     sections: ['title', 'sub', 'footer'],
     fields: [
-      { id: 'title', label: 'คำถามในบับเบิล', sample: 'ผิวแห้งแต่ไม่ชอบเหนอะ?', max: 28 },
-      { id: 'sub', label: 'คำตอบป้ายยา', sample: 'ต้องลองขวดนี้เลย!', max: 26 },
-      { id: 'footer', label: 'ราคา / กดสั่ง', sample: 'ขวดละ ฿290 · กดตะกร้าเลย', max: 34 },
+      { id: 'title', label: 'คำถามในบับเบิล', sample: 'ผิวแห้งแต่ไม่ชอบเหนอะ?' },
+      { id: 'sub', label: 'คำตอบป้ายยา', sample: 'ต้องลองขวดนี้เลย!' },
+      { id: 'footer', label: 'ราคา / กดสั่ง', sample: 'ขวดละ ฿290 · กดตะกร้าเลย' },
     ],
   },
   {
@@ -1175,10 +1178,10 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['bottom', 'top', 'left', 'right'],
     sections: ['badge', 'title', 'price', 'date'],
     fields: [
-      { id: 'badge', label: 'ป้ายจำกัดสิทธิ์', sample: 'จำกัด 50 สิทธิ์เท่านั้น!', max: 24 },
-      { id: 'title', label: 'หัวข้อโปร', sample: 'โปรแรงก่อนหมดเขต', max: 26 },
-      { id: 'price', label: 'ราคาพิเศษ', sample: 'เพียง ฿499', max: 12 },
-      { id: 'date', label: 'เส้นตายโปร', sample: 'หมดเขต 30 พ.ย. · 23:59 น.', max: 32 },
+      { id: 'badge', label: 'ป้ายจำกัดสิทธิ์', sample: 'จำกัด 50 สิทธิ์เท่านั้น!' },
+      { id: 'title', label: 'หัวข้อโปร', sample: 'โปรแรงก่อนหมดเขต' },
+      { id: 'price', label: 'ราคาพิเศษ', sample: 'เพียง ฿499' },
+      { id: 'date', label: 'เส้นตายโปร', sample: 'หมดเขต 30 พ.ย. · 23:59 น.' },
     ],
   },
   {
@@ -1192,9 +1195,9 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     zones: ['top', 'bottom'],
     sections: ['title', 'rule', 'sub', 'footer'],
     fields: [
-      { id: 'title', label: 'หัวข้อพรีเมียม', sample: 'SIGNATURE EDITION', max: 24 },
-      { id: 'sub', label: 'คำบรรยายไทย', sample: 'กลิ่นหอมละมุนระดับพรีเมียม', max: 36 },
-      { id: 'footer', label: 'คำปิดมุมล่าง', sample: 'LIMITED RELEASE', max: 24 },
+      { id: 'title', label: 'หัวข้อพรีเมียม', sample: 'SIGNATURE EDITION' },
+      { id: 'sub', label: 'คำบรรยายไทย', sample: 'กลิ่นหอมละมุนระดับพรีเมียม' },
+      { id: 'footer', label: 'คำปิดมุมล่าง', sample: 'LIMITED RELEASE' },
     ],
   },
 ];
@@ -1562,8 +1565,8 @@ export const graphicOf = (d: PosterDoc): PosterGraphic => ({
   ...(d.hidden?.length ? { hidden: d.hidden } : {}),
   ...(d.colors && Object.keys(d.colors).length ? { colors: d.colors } : {}),
 });
-export const GRAPHIC_MAX = 4000;
-// ค่าที่ไม่รู้จัก (แบบ/สี/ตำแหน่ง) = null · คำยาวเกินตัดตาม max ของช่อง · ช่องที่แบบนั้นไม่มีทิ้งไป
+export const GRAPHIC_MAX = 20000; // ทั้งกราฟิก (JSON) · ช่องละไม่เกิน POSTER_TEXT_MAX
+// ค่าที่ไม่รู้จัก (แบบ/สี/ตำแหน่ง) = null · คำยาวเกิน POSTER_TEXT_MAX ตัดออก · ช่องที่แบบนั้นไม่มีทิ้งไป
 // aspect = สัดส่วนภาพ ใช้แปลงตำแหน่งแบบเก่า ({ zone, dx, dy } ก่อน 23 พ.ย.)
 export function readGraphic(v: unknown, aspect = '4:5'): PosterGraphic | null {
   let g = v;
@@ -1585,7 +1588,7 @@ export function readGraphic(v: unknown, aspect = '4:5'): PosterGraphic | null {
   const texts: Partial<Record<FieldId, string>> = {};
   for (const f of tpl.fields) {
     const t = raw[f.id];
-    if (typeof t === 'string') texts[f.id] = t.slice(0, f.max);
+    if (typeof t === 'string') texts[f.id] = t.slice(0, POSTER_TEXT_MAX);
   }
   // ตำแหน่งของแต่ละชิ้น (เฉพาะชิ้นที่แบบนี้มี · แบบเก่าไม่มี = จัดตามแบบ)
   const rawItems = (o.items && typeof o.items === 'object' ? o.items : {}) as Record<string, unknown>;
