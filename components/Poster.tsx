@@ -304,6 +304,7 @@ type Drag =
       id: 'group';
       x: number;
       y: number;
+      centre: { x: number; y: number }; // จุดกลางกรอบกลุ่มตอนเริ่มลาก (ดูดเข้ากลางโปสเตอร์)
       texts: { id: SectionId; place: GraphicPlace }[];
       subs: { id: string; start: SubjectPlace }[];
       lo: { x: number; y: number };
@@ -491,6 +492,7 @@ export default function Poster() {
   // หลายชิ้นที่เลือกด้วยการลากกรอบ · key = แบบกราฟิก/สัดส่วน/ภาพที่ดูตอนเลือก (เปลี่ยน = กลุ่มหายเอง ไม่ต้องล้างทุกที่)
   const [group, setGroup] = useState<{ key: string; ids: Sel[] }>({ key: '', ids: [] });
   const [marquee, setMarquee] = useState<Rect | null>(null); // กรอบที่กำลังลาก
+  const [guides, setGuides] = useState({ v: false, h: false }); // เส้นกึ่งกลางขณะลาก (ดูดเข้ากลางอยู่)
   const [whole, setWhole] = useState(false); // ไม่ตัดพื้นหลัง: ส่งทั้งรูป AI เลือกตัวหลักเอง (แบบก่อน 23 พ.ย.) · รูปเดียวเท่านั้น
   const cutRef = useRef<HTMLCanvasElement>(null);
   // ค่าล่าสุดให้งานที่เสร็จทีหลัง (ตัดพื้นหลังเสร็จหลังเปลี่ยนแบบ/เพิ่มรูป) · z = ชั้นถัดไป
@@ -758,6 +760,7 @@ export default function Poster() {
       subjects: placedShown,
       handles: grip,
       marquee: marquee && { rect: marquee, px },
+      guides: guides.v || guides.h ? { ...guides, px } : null,
       ...frontLayer,
     });
   });
@@ -1138,6 +1141,9 @@ export default function Poster() {
     drag.current = {
       id: 'group',
       ...toPoster(e),
+      centre: groupFrame
+        ? { x: groupFrame.x + groupFrame.w / 2, y: groupFrame.y + groupFrame.h / 2 }
+        : { x: -1, y: -1 },
       texts: texts.map((i) => ({ id: i.id, place: i.place })),
       subs: subs.map((q) => ({ id: q.id, start: q.place })),
       lo: {
@@ -1252,6 +1258,16 @@ export default function Poster() {
     const edge = d0.mode === 'right' ? p0.x - p0.w / 2 : p0.x + p0.w / 2;
     return { ...p0, w, x: d0.mode === 'right' ? edge + w / 2 : edge - w / 2 };
   }
+  // เส้นกึ่งกลาง (ผู้ใช้ 30 พ.ย. "center dash line"): ย้ายชิ้น/ตัวหลัก/กลุ่มจนจุดกลางห่างกึ่งกลางโปสเตอร์ไม่เกิน SNAP_PX บนจอ
+  // = ดูดเข้ากลางพอดี + เส้นประแนวนั้น · ปล่อยแล้วเส้นหาย (บนเวทีเท่านั้น)
+  const SNAP_PX = 8;
+  function snapCentre(e: PointerEvent<HTMLCanvasElement>, cx: number, cy: number) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const v = Math.abs(cx - 0.5) * r.width <= SNAP_PX,
+      h = Math.abs(cy - 0.5) * r.height <= SNAP_PX;
+    setGuides((g) => (g.v === v && g.h === h ? g : { v, h }));
+    return { dx: v ? 0.5 - cx : 0, dy: h ? 0.5 - cy : 0 };
+  }
   function onPointerMove(e: PointerEvent<HTMLCanvasElement>) {
     const d0 = drag.current;
     if (!d0) {
@@ -1261,8 +1277,11 @@ export default function Poster() {
     const p = toPoster(e);
     if (d0.id === 'marquee') return setMarquee(dragRect(d0, p));
     if (d0.id === 'group') {
-      const dx = clamp(p.x - d0.x, d0.lo.x, d0.hi.x),
+      let dx = clamp(p.x - d0.x, d0.lo.x, d0.hi.x),
         dy = clamp(p.y - d0.y, d0.lo.y, d0.hi.y);
+      const snap = snapCentre(e, d0.centre.x + dx, d0.centre.y + dy);
+      dx = clamp(dx + snap.dx, d0.lo.x, d0.hi.x);
+      dy = clamp(dy + snap.dy, d0.lo.y, d0.hi.y);
       if (d0.texts.length)
         setDoc((d) => ({
           ...d,
@@ -1280,13 +1299,29 @@ export default function Poster() {
         );
       return;
     }
-    if (d0.id === 'subject') return patchPiece(d0.piece, { place: dragSubject(d0, p) });
+    if (d0.id === 'subject') {
+      const place = dragSubject(d0, p);
+      if (d0.mode !== 'size') {
+        const snap = snapCentre(e, place.x, place.y);
+        place.x += snap.dx;
+        place.y += snap.dy;
+      }
+      return patchPiece(d0.piece, { place });
+    }
     const place = dragTo(d0, p);
+    if (place && d0.mode === 'move') {
+      // จุดกลางของตัวชิ้นที่เห็น (ชิดซ้าย/ขวาก็วัดจากตัวอักษรจริง ไม่ใช่กรอบ)
+      const b = d0.bounds;
+      const snap = snapCentre(e, b.x + b.w / 2 + place.x - d0.place.x, b.y + b.h / 2 + place.y - d0.place.y);
+      place.x += snap.dx;
+      place.y += snap.dy;
+    }
     if (place) setDoc((d) => ({ ...d, items: { ...d.items, [d0.id]: place } }));
   }
   function onPointerUp(e: PointerEvent<HTMLCanvasElement>) {
     const d0 = drag.current;
     drag.current = null;
+    setGuides((g) => (g.v || g.h ? { v: false, h: false } : g));
     if (d0?.id === 'marquee') {
       setMarquee(null);
       const r = dragRect(d0, toPoster(e));

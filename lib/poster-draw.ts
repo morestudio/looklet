@@ -5782,6 +5782,7 @@ export function renderPoster(
     subjects?: Placed[];
     handles?: Handles | null;
     marquee?: { rect: Rect; px: number } | null;
+    guides?: Guides | null;
     front?: Source | null;
     back?: boolean;
   },
@@ -5794,6 +5795,33 @@ export function renderPoster(
   drawGraphic(ctx, W, H, doc, family, checks, false, 'front');
   if (preview?.handles) drawHandles(ctx, W, H, preview.handles);
   if (preview?.marquee) drawMarquee(ctx, W, H, preview.marquee.rect, preview.marquee.px);
+  if (preview?.guides) drawGuides(ctx, W, H, preview.guides);
+}
+
+// เส้นกึ่งกลาง (ผู้ใช้ 30 พ.ย. "center dash line"): ขณะลากชิ้นที่ดูดเข้ากลางโปสเตอร์ · v = แนวตั้งกลางกว้าง h = แนวนอนกลางสูง
+// เส้นประหมึกบนขาวแบบกรอบลากเลือก (เห็นได้ทุกพื้น) · บนเวทีเท่านั้น ไม่อยู่ในไฟล์ดาวน์โหลด
+export type Guides = { v: boolean; h: boolean; px: number };
+function drawGuides(ctx: Ctx, W: number, H: number, { v, h, px }: Guides) {
+  const line = (x0: number, y0: number, x1: number, y1: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  };
+  const both = (draw: () => void) => {
+    ctx.setLineDash([]);
+    ctx.lineWidth = px * 0.26;
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    draw();
+    ctx.setLineDash([px * 0.5, px * 0.35]);
+    ctx.lineWidth = px * 0.12;
+    ctx.strokeStyle = '#141414';
+    draw();
+  };
+  ctx.save();
+  if (v) both(() => line(W / 2, 0, W / 2, H));
+  if (h) both(() => line(0, H / 2, W, H / 2));
+  ctx.restore();
 }
 
 // กรอบลากเลือก: พื้นจางๆ + เส้นประหมึกบนขาว (เห็นได้ทั้งบนพื้นมืดและสว่าง)
