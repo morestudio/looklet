@@ -1637,13 +1637,15 @@ test('poster page is superadmin-only for now (27 Nov): a customer is refused bef
   assert.equal(edit.status, 403, 'graphic edits too');
 });
 
-test('poster access (27 Nov): superadmin and Tae Morestudio only', () => {
+test('poster access (27 Nov): superadmin, Tae Morestudio and Buzz pet food only', () => {
   const { app } = setup();
   const { canUsePoster } = app('lib/account.ts');
   const { posterAllowed, POSTER_ACCOUNTS } = app('lib/auth.ts');
   const tae = '23c15a27-89f5-4309-9d97-a089c76fc898';
-  assert.deepEqual(POSTER_ACCOUNTS, [tae], 'only Tae Morestudio is added');
+  const buzz = '1cea0b35-ea26-4c83-9b0c-6262942ac917';
+  assert.deepEqual(POSTER_ACCOUNTS, [tae, buzz], 'only Tae Morestudio and Buzz pet food are added');
   assert.equal(posterAllowed('customer', tae), true);
+  assert.equal(posterAllowed('customer', buzz), true);
   assert.equal(posterAllowed('customer', 'someone-else'), false);
   assert.equal(posterAllowed('superadmin', 'admin'), true);
   assert.equal(posterAllowed('customer', undefined), false);
