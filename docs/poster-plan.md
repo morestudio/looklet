@@ -105,6 +105,13 @@ or much typing.
   (Atlanta Jazz Festival, Nina Simone): big narrow titles, plates, stars, arrows, dotted rule. A สไตล์ภาพ choice goes
   with them: ภาพถ่าย (as before) / ขาวดำวินเทจ (1960s black-and-white photo) / ภาพวาดย้อนยุค (1970s screen print in the
   main colour); tested 25 Nov on the user's Soul photo, people stayed recognisable.
+- **Grand opening + mini concert (user, 27 Nov).** เปิดร้าน + มินิคอนเสิร์ต, modelled on the user's "GRAND OPENING"
+  poster (เลลมิตร บางแสน): big heading, artist names, white outlined date and time, two dark boxes, contacts and the shop
+  name as a logo. Colours follow the main colour (choose a blue for the reference's look).
+- **Product + key points (user, 30 Nov, for Buzz pet food).** สินค้า + จุดเด่น, modelled on Buzz's Magic Meal post:
+  brand with a crown, product name as a logo, a headline, two round badges, three dark capsule bars with icons picked
+  from their words, and a callout with an arrow; " / " in a field starts a new line. New font pair ชลบุรี + คณิต and
+  ready-made colour ม่วงลาเวนเดอร์ give the post's look.
 - **Name behind the person (user, 27 Nov).** ศิลปิน ชื่อยักษ์หลังตัว, modelled on the user's "Atom live at Thirdpark"
   poster: the artist's name huge across the top, behind the person; small name, event, date and contacts at the bottom.
   After the AI answers, the browser cuts the person out of the picture (free) and draws them over the name. The AI is
