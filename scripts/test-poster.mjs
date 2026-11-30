@@ -1524,12 +1524,14 @@ test('poster fonts: curated styles are assigned across templates and preserved c
     'countdown',
     'editorial',
     'market-print',
+    'perks',
   ];
   const used = new Set(styledTemplates.map((id) => p.resolvedFontId({ template: id })));
   for (const f of p.POSTER_FONTS) {
     assert.ok(used.has(f.id), `font ${f.id} is a template default`);
   }
   assert.equal(p.resolvedFontId({ template: 'market-print' }), 'pridi');
+  assert.equal(p.resolvedFontId({ template: 'perks' }), 'retro', 'Buzz template: Chonburi logo + Kanit');
   assert.equal(p.resolvedFontId({ template: 'izakaya' }), 'serif');
   assert.equal(p.resolvedFontId({ template: 'izakaya', font: 'mali' }), 'mali');
 
@@ -1635,6 +1637,37 @@ test('poster page is superadmin-only for now (27 Nov): a customer is refused bef
   const update = app('app/api/update/route.ts');
   const edit = await update.POST({ src: '/api/files/results/x.jpg', posterGraphic: {} });
   assert.equal(edit.status, 403, 'graphic edits too');
+});
+
+test('perks template (30 Nov, Buzz pet food): parts, lavender colours, icons from the words', () => {
+  const { app } = setup();
+  const p = app('lib/poster.ts');
+  const tpl = p.templateOf('perks');
+  assert.equal(tpl.id, 'perks');
+  assert.deepEqual(
+    [...tpl.sections],
+    ['kicker', 'sub', 'title', 'accent', 'badge', 'oldPrice', 'bullet1', 'bullet2', 'bullet3', 'footer'],
+  );
+  const fields = new Set(tpl.fields.map((f) => f.id));
+  for (const id of tpl.sections) assert.ok(fields.has(id), `${id} has a field (its chip name)`);
+  assert.ok(!fields.has('price1'), 'no price1: the field list stays full width, not paired');
+  const lav = p.paletteFrom('lavender');
+  assert.equal(lav.ink, '#1E2A3A', 'navy text like the Buzz post');
+  assert.equal(lav.accentInk, '#FFFFFF');
+  const place = { x: 0.5, y: 0.2, w: 0.9, size: 1, align: 'center' };
+  const g = p.readGraphic(
+    { template: 'perks', place, items: {}, palette: 'lavender', font: 'retro', texts: p.sampleTexts(tpl) },
+    '1:1',
+  );
+  assert.equal(g.palette, 'lavender');
+  assert.equal(g.font, 'retro');
+  assert.equal(g.texts.bullet2, 'เสริมการกินน้ำ / ปริมาณน้ำ 89%');
+  // ไอคอนในแถบเลือกจากคำ (ไม่มีตัวเลือกเพิ่ม)
+  const d = app('lib/poster-draw.ts');
+  assert.equal(d.perkIconOf('เสริมการกินน้ำ / ปริมาณน้ำ 89%'), 'drop');
+  assert.equal(d.perkIconOf('ผัก-ผลไม้ 5 สี / เสริมภูมิคุ้มกัน'), 'fruit', 'fruit wins over immunity');
+  assert.equal(d.perkIconOf('Prebiotics & Probiotics / บำรุงทางเดินอาหาร'), 'shield');
+  assert.equal(d.perkIconOf('ส่งฟรีทั่วประเทศ'), 'check');
 });
 
 test('poster access (27 Nov): superadmin, Tae Morestudio and Buzz pet food only', () => {

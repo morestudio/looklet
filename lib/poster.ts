@@ -226,7 +226,7 @@ export type TemplateGroup = 'food' | 'ecommerce' | 'general';
 
 // ฟอนต์ข้อความบนโปสเตอร์ (สไตล์ไทยจาก Google Fonts · ใช้เชิงพาณิชย์ได้ฟรี OFL/Apache)
 export type PosterFontSpecDef = {
-  id: 'kanit' | 'chakra' | 'mali' | 'pattaya' | 'serif' | 'plex' | 'pridi';
+  id: 'kanit' | 'chakra' | 'mali' | 'pattaya' | 'serif' | 'plex' | 'pridi' | 'retro';
   name: string;
   note: string;
   display: string;
@@ -240,6 +240,8 @@ export const POSTER_FONTS: PosterFontSpecDef[] = [
   { id: 'serif', name: 'ชลบุรี', note: 'พรีเมียมหรู', display: 'Chonburi', body: 'Noto Serif Thai' },
   { id: 'plex', name: 'ไอบีเอ็ม', note: 'คลีนขายของ', display: 'IBM Plex Sans Thai', body: 'IBM Plex Sans Thai' },
   { id: 'pridi', name: 'ปรีดี', note: 'ตัวพิมพ์ย้อนยุค', display: 'Pridi', body: 'IBM Plex Sans Thai' },
+  // หัวข้อตัวโลโก้ย้อนยุค + ตัวอ่านง่าย (30 พ.ย. แบบ สินค้า + จุดเด่น จากโพสต์ Buzz Magic Meal)
+  { id: 'retro', name: 'ชลบุรี + คณิต', note: 'โลโก้ย้อนยุค อ่านง่าย', display: 'Chonburi', body: 'Kanit' },
 ];
 export type PosterFontId = PosterFontSpecDef['id'];
 export const isPosterFont = (v: unknown): v is PosterFontId => POSTER_FONTS.some((f) => f.id === v);
@@ -351,6 +353,63 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
       { id: 'price', label: 'ราคา', sample: '140.-', max: 9 },
       { id: 'title', label: 'ข้อความล่าง', sample: 'อร่อยกับสเต็กทุกเมนู รับสลัดฟรีทันที!', max: 48 },
       { id: 'footer', label: 'บรรทัดเล็กล่าง', sample: 'โปรโมชันตลอดเดือนธันวาคม', max: 40 },
+    ],
+  },
+  // เปิดร้าน + มินิคอนเสิร์ต (ผู้ใช้ 27 พ.ย. จากโปสเตอร์ GRAND OPENING เลลมิตร บางแสน): หัวข้อตัวหนาขยายกว้าง + คำบาง
+  // · หัวข้อซ้าย + รายชื่อศิลปิน · วันที่ขาวขอบเข้มขวา · เวลาตัวโต · คำเชิญ · ป้ายคู่พื้นเข้ม · ติดต่อ · โลโก้ชื่อร้าน
+  // สินค้า + จุดเด่น (ผู้ใช้ 30 พ.ย. ให้บัญชี Buzz pet food จากโพสต์ Magic Meal 1:1): แบรนด์ + มงกุฎ · บรรทัดไทย
+  // · ชื่อสินค้าตัวโลโก้ · หัวข้อ · ป้ายกลมสองอัน · แถบจุดเด่นสามแถบมีไอคอน · คำชี้มีลูกศร · " / " ในช่อง = ขึ้นบรรทัดใหม่
+  {
+    id: 'perks',
+    group: 'ecommerce',
+    alsoIn: 'food',
+    defaultFont: 'retro',
+    defaultEffect: 'clean',
+    name: 'สินค้า + จุดเด่น',
+    note: 'ชื่อสินค้าตัวโลโก้ ป้ายกลม แถบจุดเด่น 3 ข้อ · ใส่ / เพื่อขึ้นบรรทัดใหม่ · สีม่วงลาเวนเดอร์ตามงาน Buzz',
+    zones: ['top', 'bottom'],
+    sections: ['kicker', 'sub', 'title', 'accent', 'badge', 'oldPrice', 'bullet1', 'bullet2', 'bullet3', 'footer'],
+    fields: [
+      { id: 'kicker', label: 'แบรนด์', sample: 'BUZZ', max: 16 },
+      { id: 'sub', label: 'บรรทัดใต้แบรนด์', sample: 'อาหารเปียกแมว บัซซ์ เมจิก มีล', max: 40 },
+      { id: 'title', label: 'ชื่อสินค้า', sample: 'Magic Meal', max: 16 },
+      { id: 'accent', label: 'หัวข้อ', sample: 'เนื้อไก่หน้าปลาแซลมอน / ในซอฟต์เจลลี่', max: 50 },
+      { id: 'badge', label: 'ป้ายกลม 1', sample: 'บำรุงขน', max: 14 },
+      { id: 'price', label: 'คำเล็กในป้ายกลม 1', sample: 'ด้วยโอเมก้า 3&6', max: 26 },
+      { id: 'oldPrice', label: 'ป้ายกลม 2', sample: 'ลดความเสี่ยงนิ่ว', max: 18 },
+      { id: 'date', label: 'คำเล็กในป้ายกลม 2', sample: 'ด้วยสารสกัดแครนเบอร์รี่', max: 30 },
+      { id: 'bullet1', label: 'จุดเด่น 1', sample: 'ผัก-ผลไม้ 5 สี / เสริมภูมิคุ้มกัน', max: 50 },
+      { id: 'bullet2', label: 'จุดเด่น 2', sample: 'เสริมการกินน้ำ / ปริมาณน้ำ 89%', max: 50 },
+      { id: 'bullet3', label: 'จุดเด่น 3', sample: 'Prebiotics & Probiotics / บำรุงทางเดินอาหาร', max: 50 },
+      { id: 'footer', label: 'คำชี้ (มีลูกศร)', sample: 'เนื้อแซลมอน / เต็มคำ', max: 30 },
+    ],
+  },
+  {
+    id: 'opening',
+    group: 'general',
+    alsoIn: 'food',
+    defaultFont: 'kanit',
+    defaultEffect: 'clean',
+    name: 'เปิดร้าน + มินิคอนเสิร์ต',
+    note: 'หัวข้อใหญ่ วันที่ตัวขาวขอบเข้ม ป้ายคู่ โลโก้ร้าน · สีหลักโทนฟ้าเข้ากับงานต้นฉบับ',
+    zones: ['top', 'bottom'],
+    sections: ['title', 'kicker', 'date', 'price', 'sub', 'badge', 'footer', 'bullet2'],
+    fields: [
+      { id: 'title', label: 'คำใหญ่บน', sample: 'GRAND', max: 12 },
+      { id: 'accent', label: 'คำบางใต้คำใหญ่', sample: 'OPENING', max: 14 },
+      { id: 'kicker', label: 'หัวข้อซ้าย', sample: 'MINI CONCERT', max: 20 },
+      { id: 'bullet1', label: 'รายชื่อ (คั่นด้วย ,)', sample: 'เต๋า สมชาย, ลิฟท์ สุพจน์, ออย ธนา', max: 60 },
+      { id: 'date', label: 'วันที่', sample: '30', max: 3 },
+      { id: 'price1', label: 'เดือน', sample: 'NOVEMBER', max: 12 },
+      { id: 'price2', label: 'ปี', sample: '2026', max: 6 },
+      { id: 'price3', label: 'คำเล็กบนเวลา', sample: 'START', max: 10 },
+      { id: 'price', label: 'เวลา', sample: '9PM', max: 8 },
+      { id: 'sub', label: 'คำเชิญ', sample: 'พบกับคอนเสิร์ตในวันเปิดร้าน เลลมิตร บางแสน', max: 50 },
+      { id: 'badge', label: 'ป้ายซ้าย', sample: 'คอนเสิร์ตริมทะเลบางแสน', max: 28 },
+      { id: 'oldPrice', label: 'ป้ายขวา', sample: 'เข้างานฟรี ไม่ต้องจองโต๊ะ', max: 28 },
+      { id: 'footer', label: 'ติดต่อ', sample: 'รายละเอียดเพิ่มเติม | 083-863-6465 , 083-664-6648', max: 60 },
+      { id: 'bullet2', label: 'ชื่อร้าน (โลโก้)', sample: 'เลลมิตร', max: 14 },
+      { id: 'bullet3', label: 'คำใต้ชื่อร้าน', sample: 'อาหารทะเลพื้นถิ่น', max: 24 },
     ],
   },
   // ศิลปินแสดงสด ชื่อยักษ์หลังตัว (ผู้ใช้ 27 พ.ย. จากโปสเตอร์ Atom live at Thirdpark): ชื่อตัวหนาใหญ่เต็มกว้างสองบรรทัดเหลื่อมกัน
@@ -1138,6 +1197,8 @@ export const POSTER_PALETTES: PosterPalette[] = [
   { id: 'shopee', name: 'ส้มช้อปปี้', ink: '#1B1B1B', accent: '#EE4D2D', accentInk: '#FFFFFF', paper: '#FFF5F0' },
   { id: 'gold', name: 'ทองพรีเมียม', ink: '#1A1510', accent: '#D4A13E', accentInk: '#1A1510', paper: '#FBF6EC' },
   { id: 'berry', name: 'ชมพูสดใส', ink: '#261620', accent: '#E85D88', accentInk: '#FFFFFF', paper: '#FFF2F6' },
+  // ม่วงอ่อน ตัวกรมท่า (30 พ.ย. ตามโพสต์ Buzz Magic Meal)
+  { id: 'lavender', name: 'ม่วงลาเวนเดอร์', ink: '#1E2A3A', accent: '#7B61D9', accentInk: '#FFFFFF', paper: '#F3F0FD' },
 ];
 // สีที่ผู้ใช้เลือกเอง (ผู้ใช้ 24 พ.ย.): palette = '#rrggbb' = สีหลัก · สีอื่นของชุดคิดจากสีนี้
 // ตัวอักษรบนสีหลัก = ขาว เว้นแต่สีสว่าง (luminance > 0.35) ใช้เกือบดำ: ตรงกับชุดสีสำเร็จรูปทุกชุด

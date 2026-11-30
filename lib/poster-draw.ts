@@ -662,15 +662,20 @@ function chevronsEl(h: number, color: string, dir: 'left' | 'right'): El {
 // bend = มุมรวมของส่วนโค้ง (องศา) บวก = โค้งขึ้น ∩ ลบ = โค้งลง ∪ · วาดขอบทุกตัวก่อนแล้วจึงเติมสี (ขอบตัวข้างๆ ไม่ทับตัวอักษร)
 // ข้อความหนึ่งบรรทัดวัดตามหมึกจริง (actualBoundingBox) ไม่ใช่ความสูงบรรทัด: วางตัวโตชิดกันแน่น/ชิดขอบได้พอดี (ผู้ใช้ 27 พ.ย. แบบ artist)
 // w/asc/desc = กรอบหมึก (หลังบีบ) · draw(c, x, base) = หมึกเริ่มที่ x เส้นฐานที่ base
-type Ink = { w: number; asc: number; desc: number; draw: (c: Ctx, x: number, base: number, color: string) => void };
+type Ink = {
+  w: number;
+  asc: number;
+  desc: number;
+  draw: (c: Ctx, x: number, base: number, color: string, stroke?: { color: string; width: number }) => void;
+};
 function inkText(
   ctx: Ctx,
   str: string,
-  o: { family: string; weight: number; size: number; spacing?: number; squeeze?: number },
+  o: { family: string; weight: number; size: number; spacing?: number; squeeze?: number; italic?: boolean },
 ): Ink {
   const sq = o.squeeze ?? 1;
   const set = (c: Ctx) => {
-    setFont(c, o.family, o.size, o.weight);
+    setFont(c, o.family, o.size, o.weight, o.italic);
     setSpacing(c, (o.spacing ?? 0) * o.size);
   };
   set(ctx);
@@ -681,14 +686,20 @@ function inkText(
     w: (L + R) * sq,
     asc: m.actualBoundingBoxAscent,
     desc: m.actualBoundingBoxDescent,
-    draw(c, x, base, color) {
+    draw(c, x, base, color, stroke) {
       c.save();
       set(c);
       c.textAlign = 'left';
       c.textBaseline = 'alphabetic';
-      c.fillStyle = color;
       c.translate(x, base);
       if (sq !== 1) c.scale(sq, 1);
+      if (stroke) {
+        c.lineJoin = 'round';
+        c.strokeStyle = stroke.color;
+        c.lineWidth = stroke.width / sq;
+        c.strokeText(str, L, 0);
+      }
+      c.fillStyle = color;
       c.fillText(str, L, 0);
       c.restore();
     },
@@ -800,6 +811,138 @@ function sparkleEl(d: number, color: string): El {
       c.restore();
     },
   };
+}
+
+// ---------- ของตกแต่งแบบ สินค้า + จุดเด่น (ผู้ใช้ 30 พ.ย. จากโพสต์ Buzz Magic Meal) ----------
+// มงกุฎเล็กเหนือชื่อแบรนด์ (ยอดสามยอดมีลูกกลม + ฐาน) · cx = กึ่งกลาง y = ขอบบน
+function drawCrown(c: Ctx, cx: number, y: number, w: number, h: number, color: string) {
+  const x = cx - w / 2,
+    r = w * 0.075;
+  c.save();
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(x, y + h * 0.3);
+  c.lineTo(x + w * 0.27, y + h * 0.58);
+  c.lineTo(x + w / 2, y + h * 0.12);
+  c.lineTo(x + w * 0.73, y + h * 0.58);
+  c.lineTo(x + w, y + h * 0.3);
+  c.lineTo(x + w * 0.9, y + h * 0.78);
+  c.lineTo(x + w * 0.1, y + h * 0.78);
+  c.closePath();
+  c.fill();
+  c.fillRect(x + w * 0.1, y + h * 0.84, w * 0.8, h * 0.16);
+  for (const [px, py] of [
+    [x, y + h * 0.3],
+    [x + w / 2, y + h * 0.12],
+    [x + w, y + h * 0.3],
+  ]) {
+    c.beginPath();
+    c.arc(px, py, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+}
+
+// ไอคอนในวงกลมของแถบจุดเด่น เลือกจากคำในแถบ (ไม่มีตัวเลือกเพิ่ม): น้ำ = หยดน้ำ · ผัก/ผลไม้ = ผลไม้สองลูก
+// · ทางเดินอาหาร/ภูมิคุ้มกัน = โล่มีกากบาท · อื่นๆ = เครื่องหมายถูก · col = สีเส้น/ไอคอน bg = สีพื้นแถบ (รายละเอียดในไอคอน)
+type PerkIcon = 'drop' | 'fruit' | 'shield' | 'check';
+export function perkIconOf(text: string): PerkIcon {
+  const s = text.toLowerCase();
+  if (/น้ำ|water|hydrat|ชุ่มชื้น/.test(s)) return 'drop';
+  if (/ผัก|ผลไม้|fruit|veg|วิตามิน|vitamin/.test(s)) return 'fruit';
+  if (/ทางเดินอาหาร|ลำไส้|ย่อย|biotic|ภูมิ|immun|สุขภาพ|health/.test(s)) return 'shield';
+  return 'check';
+}
+function drawPerkIcon(c: Ctx, kind: PerkIcon, cx: number, cy: number, d: number, col: string, bg: string) {
+  const lw = d * 0.055;
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.strokeStyle = col;
+  c.lineWidth = lw;
+  c.beginPath();
+  c.arc(cx, cy, d / 2 - lw / 2, 0, Math.PI * 2);
+  c.stroke();
+  if (kind === 'drop') {
+    const r = d * 0.17,
+      by = cy + d * 0.08;
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(cx, cy - d * 0.27);
+    c.bezierCurveTo(cx + r * 0.35, cy - d * 0.14, cx + r, by - r * 0.55, cx + r, by);
+    c.arc(cx, by, r, 0, Math.PI);
+    c.bezierCurveTo(cx - r, by - r * 0.55, cx - r * 0.35, cy - d * 0.14, cx, cy - d * 0.27);
+    c.fill();
+    c.strokeStyle = bg;
+    c.lineWidth = lw * 0.7;
+    c.beginPath();
+    c.arc(cx, by, r * 0.62, Math.PI * 0.15, Math.PI * 0.55);
+    c.stroke();
+  } else if (kind === 'fruit') {
+    const r = d * 0.15;
+    for (const dx of [-0.12, 0.12]) {
+      const fx = cx + d * dx,
+        fy = cy + d * 0.03;
+      c.fillStyle = col;
+      c.strokeStyle = bg;
+      c.lineWidth = lw * 0.8;
+      c.beginPath();
+      c.arc(fx, fy, r, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      const k = r * 0.28;
+      c.beginPath();
+      c.moveTo(fx - k, fy - k);
+      c.lineTo(fx + k, fy + k);
+      c.moveTo(fx + k, fy - k);
+      c.lineTo(fx - k, fy + k);
+      c.stroke();
+    }
+  } else if (kind === 'shield') {
+    const w = d * 0.21,
+      top = cy - d * 0.23,
+      bot = cy + d * 0.25;
+    c.beginPath();
+    c.moveTo(cx, top);
+    c.lineTo(cx + w, top + d * 0.07);
+    c.lineTo(cx + w, cy + d * 0.02);
+    c.quadraticCurveTo(cx + w, bot - d * 0.08, cx, bot);
+    c.quadraticCurveTo(cx - w, bot - d * 0.08, cx - w, cy + d * 0.02);
+    c.lineTo(cx - w, top + d * 0.07);
+    c.closePath();
+    c.stroke();
+    const k = d * 0.085,
+      my = cy + d * 0.01;
+    c.beginPath();
+    c.moveTo(cx - k, my);
+    c.lineTo(cx + k, my);
+    c.moveTo(cx, my - k);
+    c.lineTo(cx, my + k);
+    c.stroke();
+  } else {
+    c.lineWidth = lw * 1.3;
+    c.beginPath();
+    c.moveTo(cx - d * 0.17, cy + d * 0.01);
+    c.lineTo(cx - d * 0.05, cy + d * 0.13);
+    c.lineTo(cx + d * 0.19, cy - d * 0.12);
+    c.stroke();
+  }
+  c.restore();
+}
+
+// ขอบหยักรอบวงกลม (ป้ายตราแบบซีล) · n = จำนวนหยัก amp = ความลึก (เท่าของรัศมี)
+function sealPath(c: Ctx, cx: number, cy: number, r: number, n: number, amp: number) {
+  c.beginPath();
+  const steps = n * 12;
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const rr = r * (1 - amp + amp * Math.cos(a * n));
+    const px = cx + rr * Math.cos(a),
+      py = cy + rr * Math.sin(a);
+    if (i) c.lineTo(px, py);
+    else c.moveTo(px, py);
+  }
+  c.closePath();
 }
 
 // แผ่นป้ายพื้นทึบรอบข้อความ · minW = กว้างอย่างน้อย (แถบเต็มกว้าง) · line = เส้นกรอบด้านใน (แบบงานพิมพ์)
@@ -2941,6 +3084,632 @@ function templateParts(ctx: Ctx, doc: PosterDoc, fontArg: FontArg, W: number, H:
       part('date', maxW, text('date', { weight: 700, size: u * 0.058, maxHeight: maxH * 0.16, maxLines: 1 })),
     ];
     arrange = (els) => stack(els, u * 0.012, align);
+  } else if (tpl.id === 'perks') {
+    // สินค้า + จุดเด่น (ผู้ใช้ 30 พ.ย. ให้บัญชี Buzz pet food จากโพสต์ Magic Meal 1:1) · ตำแหน่ง/ขนาดวัดจากงานนั้น
+    // แบรนด์ + มงกุฎ · บรรทัดไทย · ชื่อสินค้าตัวโลโก้ (ฟอนต์ display บีบแคบ) มีประกายสองข้าง · หัวข้อ · ป้ายกลมสองอัน
+    // (เหลืองขอบหยัก / แดงกลม: คำใหญ่ขาวขอบเข้ม + คำเล็กโค้งบนแถบครีม) · แถบจุดเด่นสามแถบ (วงไอคอนซ้ายเลือกจากคำ
+    // คำสองบรรทัด: บรรทัดที่มีตัวเลขหรือไม่มีภาษาไทย = ตัวบาง อีกบรรทัดตัวหนา) · คำชี้เอียงสีหลักมีลูกศรโค้ง
+    // " / " ในช่อง = ขึ้นบรรทัดใหม่ · สี: ตัวอักษร/แถบ = ink (พื้นมืด: ตัวขาว แถบขาวตัวเข้ม) · ป้ายกลมสีคงที่ · คำชี้ = สีหลัก
+    // ภาพเตี้ยกว่า 1:1 = ย่อทั้งชุด · ภาพสูงกว่า: หัวบนนับจากขอบบน คอลัมน์ซ้ายเลื่อนลงครึ่งหนึ่งของส่วนที่สูงเกิน คำชี้ชิดล่าง
+    // แผนผังให้ AI (guide): ไม่มีพื้นแถบ/ป้าย ไอคอน มงกุฎ ประกาย ลูกศร ขอบ เงา · ตัวอักษรสีเข้ม ขนาดเท่าเดิม
+    const k = Math.min(1, H / W);
+    const z = W * k;
+    const disp = (w: number) => roleFont(font, 'display', w);
+    const body = (w: number, it = false) => roleFont(font, 'body', w, it);
+    const onDark = (ink: string) => !guide && ink.toUpperCase() === '#FFFFFF';
+    const darkOf = (ink: string) => (onDark(ink) ? '#FFFFFF' : pal.ink);
+    const CREAM = '#FFF3DA';
+    // " / " = ขึ้นบรรทัดใหม่ (ตัวเลข/ตัวเลขอย่าง 3/4 หรือ 24/7 ไม่ตัด)
+    const linesOf = (str: string) => {
+      const bits = str.split(/(\s*\/\s*)/);
+      const out: string[] = [];
+      let cur = '';
+      bits.forEach((b, i) => {
+        if (i % 2 === 0) cur += b;
+        else if (b === '/' && /\d$/.test(cur) && /^\d/.test(bits[i + 1] ?? '')) cur += b;
+        else {
+          out.push(cur);
+          cur = '';
+        }
+      });
+      out.push(cur);
+      return out.map((l) => l.trim()).filter(Boolean);
+    };
+    type LineFont = { family: string; weight: number; italic?: boolean };
+    type Line = { s: string; size: number; f: LineFont; squeeze?: number; spacing?: number };
+    // บรรทัดวัดตามหมึก ย่อทุกบรรทัดเท่ากันให้พอดีกว้าง mw (และสูง maxH) · stroke = ขอบ (เท่าของขนาด)
+    const block = (
+      lines: Line[],
+      mw: number,
+      color: string,
+      align: Align,
+      gap: number,
+      o: { maxH?: number; stroke?: { color: string; k: number } } = {},
+    ): El | null => {
+      const ok = lines.filter((l) => l.s);
+      if (!ok.length) return null;
+      const make = (sc: number) =>
+        ok.map((l) => ({
+          g: inkText(ctx, l.s, { ...l.f, size: l.size * sc, squeeze: l.squeeze, spacing: l.spacing }),
+          sw: o.stroke && !guide ? l.size * sc * o.stroke.k : 0,
+        }));
+      let gs = make(1);
+      const bw = Math.max(...gs.map(({ g, sw }) => g.w + sw));
+      const bh = gs.reduce((sum, { g, sw }) => sum + g.asc + g.desc + sw, 0) + gap * (gs.length - 1);
+      const sc = Math.min(1, mw / bw, (o.maxH ?? Infinity) / bh);
+      if (sc < 1) gs = make(sc);
+      return stack(
+        gs.map(({ g, sw }) => ({
+          w: g.w + sw,
+          h: g.asc + g.desc + sw,
+          draw: (c: Ctx, x: number, y: number) =>
+            g.draw(c, x + sw / 2, y + sw / 2 + g.asc, color, sw ? { color: o.stroke!.color, width: sw } : undefined),
+        })),
+        gap * sc,
+        align,
+      );
+    };
+    // ข้อความยาวที่ไม่มี " / " และย่อแล้วจะเล็กเกิน: ตัดคำเป็นสองบรรทัดให้
+    const autoLines = (str: string, f: LineFont, size: number, mw: number) => {
+      const ls = linesOf(str);
+      if (ls.length !== 1 || inkText(ctx, ls[0], { ...f, size }).w <= mw * 1.25) return ls;
+      return fitText(ls[0], {
+        maxWidth: mw,
+        maxHeight: Infinity,
+        maxLines: 2,
+        size,
+        minSize: size * 0.5,
+        lineHeight: 1.3,
+        measure: (q, sz) => inkText(ctx, q, { ...f, size: sz }).w,
+      }).lines;
+    };
+    // แบรนด์: มงกุฎเหนือชื่อ
+    const brandB: Part['build'] = (mw, a, ink) => {
+      const col = darkOf(ink);
+      const word = block([{ s: t('kicker'), size: z * 0.026, f: disp(700), spacing: 0.05 }], mw, col, a, 0);
+      if (!word) return null;
+      const cw = z * 0.034,
+        ch = z * 0.017,
+        gap = z * 0.006;
+      const w = Math.max(word.w, cw);
+      return {
+        w,
+        h: ch + gap + word.h,
+        draw(c, x, y) {
+          const wx = a === 'left' ? x : a === 'right' ? x + w - word.w : x + (w - word.w) / 2;
+          if (!guide) drawCrown(c, wx + word.w / 2, y, cw, ch, col);
+          word.draw(c, wx, y + ch + gap);
+        },
+      };
+    };
+    const subB: Part['build'] = (mw, a, ink) =>
+      block([{ s: t('sub'), size: z * 0.031, f: body(500) }], mw, darkOf(ink), a, 0);
+    // ชื่อสินค้าตัวโลโก้ + ประกายสองข้าง (ใหญ่ + เล็ก)
+    const titleB: Part['build'] = (mw, a, ink) => {
+      const col = darkOf(ink);
+      const el = block([{ s: t('title'), size: z * 0.098, f: disp(800), squeeze: 0.84 }], mw, col, a, 0);
+      if (!el || guide) return el;
+      const sp = (c: Ctx, cx: number, cy: number, d: number) => sparkleEl(d, col).draw(c, cx - d / 2, cy - d / 2);
+      return {
+        ...el,
+        draw(c, x, y) {
+          el.draw(c, x, y);
+          sp(c, x - z * 0.034, y + el.h * 0.3, z * 0.036);
+          sp(c, x - z * 0.013, y + el.h * 0.05, z * 0.016);
+          sp(c, x + el.w + z * 0.032, y + el.h * 0.27, z * 0.034);
+          sp(c, x + el.w + z * 0.012, y + el.h * 0.03, z * 0.015);
+        },
+      };
+    };
+    const headB: Part['build'] = (mw, a, ink) => {
+      const f = body(600);
+      return block(
+        autoLines(t('accent'), f, z * 0.039, mw).map((s) => ({ s, size: z * 0.039, f })),
+        mw,
+        darkOf(ink),
+        a,
+        z * 0.007,
+      );
+    };
+    // ป้ายกลม: ขอบเข้ม (หยัก/กลม) · วงครีม · วงสี + แสงมัน · แถบครีมด้านล่างมีคำเล็กโค้งตามวง · คำใหญ่ขาวขอบเข้มกลางวง
+    const sealB =
+      (mainId: FieldId, smallId: FieldId, color: string, scallop: boolean): Part['build'] =>
+      (mw) => {
+        const main = t(mainId),
+          small = t(smallId);
+        if (!main && !small) return null;
+        const d = z * 0.135,
+          R = d / 2;
+        const word = block(
+          [{ s: main, size: z * 0.03, f: body(700) }],
+          Math.min(mw, d * 1.1),
+          guide ? pal.ink : '#FFFFFF',
+          'center',
+          0,
+          { stroke: { color: pal.ink, k: 0.17 } },
+        );
+        const smallF = body(500);
+        const measure = (q: string, size: number) => {
+          setFont(ctx, smallF.family, size, smallF.weight);
+          setSpacing(ctx, 0);
+          return ctx.measureText(q).width;
+        };
+        // คำเล็กบรรทัดเดียว: วางทีละกลุ่มอักษรตามส่วนล่างของวง (หัวตัวอักษรหันเข้าหากลางวง) ไม่เกิน ~100°
+        // ยาวจนต้องย่อเล็กกว่า 0.0105z (หรือมี " / ") = สองบรรทัดตรงบนแถบครีม
+        const rr = R * 0.6;
+        const sz0 = z * 0.0125;
+        const sz = small ? Math.min(sz0, (sz0 * 1.75 * rr) / Math.max(1, measure(small, sz0))) : sz0;
+        let smallLines = linesOf(small);
+        if (smallLines.length === 1 && sz < z * 0.0105)
+          smallLines = fitText(small, {
+            maxWidth: R * 1.15,
+            maxHeight: Infinity,
+            maxLines: 2,
+            size: sz0,
+            minSize: sz0 * 0.5,
+            lineHeight: 1.3,
+            measure,
+          }).lines;
+        const two =
+          smallLines.length > 1 &&
+          block(
+            smallLines.slice(0, 2).map((s) => ({ s, size: z * 0.012, f: smallF })),
+            R * 1.2,
+            pal.ink,
+            'center',
+            z * 0.002,
+            { maxH: R * 0.42 },
+          );
+        const arcText = (c: Ctx, cx: number, cy: number) => {
+          const clusters = graphemes ? [...graphemes.segment(small)].map((g) => g.segment) : [...small];
+          const L = measure(small, sz);
+          let prefix = '';
+          c.save();
+          setFont(c, smallF.family, sz, smallF.weight);
+          setSpacing(c, 0);
+          c.fillStyle = pal.ink;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          for (const cl of clusters) {
+            const a0 = measure(prefix, sz);
+            prefix += cl;
+            const mid = (a0 + measure(prefix, sz)) / 2 - L / 2;
+            const al = -mid / rr; // ซ้าย = มุมบวก (ไปทางซ้ายของจุดล่างสุด)
+            c.save();
+            c.translate(cx - rr * Math.sin(al), cy + rr * Math.cos(al));
+            c.rotate(al);
+            c.fillText(cl, 0, 0);
+            c.restore();
+          }
+          c.restore();
+        };
+        const w = Math.max(d, word?.w ?? 0);
+        return {
+          w,
+          h: d,
+          draw(c, x, y) {
+            const cx = x + w / 2,
+              cy = y + R;
+            if (!guide) {
+              const outer = () =>
+                scallop
+                  ? sealPath(c, cx, cy, R, 15, 0.055)
+                  : (c.beginPath(), c.arc(cx, cy, R * 0.97, 0, Math.PI * 2));
+              withShadow(
+                c,
+                guide,
+                R * 0.16,
+                R * 0.06,
+                () => {
+                  outer();
+                  c.fillStyle = pal.ink;
+                  c.fill();
+                },
+                'rgba(0,0,0,0.22)',
+              );
+              c.save();
+              c.fillStyle = CREAM;
+              c.beginPath();
+              c.arc(cx, cy, R * 0.86, 0, Math.PI * 2);
+              c.fill();
+              c.beginPath();
+              c.arc(cx, cy, R * 0.78, 0, Math.PI * 2);
+              c.clip();
+              const g = c.createRadialGradient(cx - R * 0.3, cy - R * 0.4, R * 0.05, cx, cy, R * 0.8);
+              g.addColorStop(0, mixHex(color, '#FFFFFF', 0.35));
+              g.addColorStop(1, color);
+              c.fillStyle = g;
+              c.fillRect(cx - R, cy - R, d, d);
+              c.fillStyle = CREAM;
+              c.fillRect(cx - R, cy + R * 0.3, d, R);
+              c.restore();
+              for (const [dx, dy, s] of scallop
+                ? [
+                    [0.36, -0.46, 0.22],
+                    [0.55, -0.24, 0.13],
+                  ]
+                : [
+                    [-0.36, -0.46, 0.22],
+                    [-0.55, -0.24, 0.13],
+                  ])
+                sparkleEl(R * s, '#FFFFFF').draw(c, cx + R * dx - (R * s) / 2, cy + R * dy - (R * s) / 2);
+            }
+            if (two) two.draw(c, cx - two.w / 2, cy + R * 0.55 - two.h / 2);
+            else if (small) arcText(c, cx, cy);
+            if (word) word.draw(c, cx - word.w / 2, cy + R * 0.04 - word.h / 2);
+          },
+        };
+      };
+    // แถบจุดเด่น: แคปซูลเต็มกว้าง วงไอคอนซ้าย คำกลางพื้นที่ที่เหลือ
+    const pillB =
+      (id: FieldId): Part['build'] =>
+      (mw, _a, ink) => {
+        const ls = linesOf(t(id)).slice(0, 2);
+        if (!ls.length) return null;
+        const dark = onDark(ink);
+        const fill = dark ? '#FFFFFF' : pal.ink;
+        const txt = guide ? pal.ink : dark ? pal.ink : '#FFFFFF';
+        const h = z * 0.081,
+          w = Math.max(mw, z * 0.16);
+        const ring = z * 0.062,
+          rx = z * 0.012;
+        const left = rx + ring + z * 0.01,
+          right = h * 0.3;
+        const detail = (l: string) => /\d/.test(l) || !hasThai(l);
+        const bold = ls.length === 1 ? 0 : detail(ls[0]) && !detail(ls[1]) ? 1 : !detail(ls[0]) && detail(ls[1]) ? 0 : 1;
+        const tb = block(
+          ls.map((s, i) =>
+            i === bold
+              ? { s, size: z * (ls.length === 1 ? 0.033 : 0.031), f: body(600) }
+              : { s, size: z * 0.026, f: body(400) },
+          ),
+          w - left - right,
+          txt,
+          'center',
+          z * 0.005,
+          { maxH: h * 0.8 },
+        )!;
+        const icon = perkIconOf(t(id));
+        return {
+          w,
+          h,
+          draw(c, x, y) {
+            if (!guide) {
+              withShadow(
+                c,
+                guide,
+                h * 0.22,
+                h * 0.06,
+                () => {
+                  c.fillStyle = fill;
+                  c.beginPath();
+                  c.roundRect(x, y, w, h, h / 2);
+                  c.fill();
+                },
+                'rgba(0,0,0,0.16)',
+              );
+              drawPerkIcon(c, icon, x + rx + ring / 2, y + h / 2, ring, txt, fill);
+            }
+            tb.draw(c, x + left + (w - left - right - tb.w) / 2, y + (h - tb.h) / 2);
+          },
+        };
+      };
+    // คำชี้: ตัวเอียงสีหลัก + ลูกศรโค้งจากเหนือมุมซ้าย ชี้ขึ้น
+    const calloutB: Part['build'] = (mw, a, ink) => {
+      const f = body(600, true);
+      const color = guide
+        ? pal.ink
+        : onDark(ink)
+          ? '#FFFFFF'
+          : mixHex(pal.accent, '#000000', pal.accentInk === '#FFFFFF' ? 0.22 : 0.5);
+      const tb = block(
+        autoLines(t('footer'), f, z * 0.036, mw).map((s) => ({ s, size: z * 0.036, f })),
+        mw,
+        color,
+        a,
+        z * 0.004,
+      );
+      if (!tb) return null;
+      const ah = z * 0.072,
+        pl = z * 0.016;
+      const arrow = onDark(ink) ? '#FFFFFF' : pal.ink;
+      return {
+        w: tb.w + pl,
+        h: ah + tb.h,
+        draw(c, x, y) {
+          tb.draw(c, x + pl, y + ah);
+          if (guide) return;
+          const sx = x + pl + z * 0.004,
+            sy = y + ah - z * 0.008;
+          const ex = x + pl + z * 0.012,
+            ey = y + z * 0.004;
+          const c2x = x + pl * 0.15,
+            c2y = ey + ah * 0.4;
+          c.save();
+          c.strokeStyle = arrow;
+          c.lineWidth = z * 0.0032;
+          c.lineCap = 'round';
+          c.lineJoin = 'round';
+          c.beginPath();
+          c.moveTo(sx, sy);
+          c.bezierCurveTo(x, sy - ah * 0.3, c2x, c2y, ex, ey);
+          c.stroke();
+          const ang = Math.atan2(ey - c2y, ex - c2x),
+            hl = z * 0.013;
+          c.beginPath();
+          c.moveTo(ex + hl * Math.cos(ang + Math.PI * 0.78), ey + hl * Math.sin(ang + Math.PI * 0.78));
+          c.lineTo(ex, ey);
+          c.lineTo(ex + hl * Math.cos(ang - Math.PI * 0.78), ey + hl * Math.sin(ang - Math.PI * 0.78));
+          c.stroke();
+          c.restore();
+        },
+      };
+    };
+    const span = {
+      kicker: 0.2,
+      sub: 0.62,
+      title: 0.64,
+      accent: 0.42,
+      badge: 0.17,
+      oldPrice: 0.17,
+      bullet1: 0.295,
+      bullet2: 0.295,
+      bullet3: 0.295,
+      footer: 0.26,
+    };
+    const builds: Record<keyof typeof span, Part['build']> = {
+      kicker: brandB,
+      sub: subB,
+      title: titleB,
+      accent: headB,
+      badge: sealB('badge', 'price', '#F2A93B', true),
+      oldPrice: sealB('oldPrice', 'date', '#E0483C', false),
+      bullet1: pillB('bullet1'),
+      bullet2: pillB('bullet2'),
+      bullet3: pillB('bullet3'),
+      footer: calloutB,
+    };
+    const ids = Object.keys(span) as (keyof typeof span)[];
+    parts = ids.map((id) => part(id, span[id] * z, builds[id], 'center'));
+    // ตำแหน่งเริ่ม (วัดจากงานจริง 1:1): x กลางชิ้น (คอลัมน์ซ้าย/คำชี้ย่อเข้าซ้ายตามภาพแนวนอน) · ขอบบนเป็นเท่าของ z
+    const hOf = (id: keyof typeof span) => builds[id](span[id] * z, 'center', pal.ink)?.h ?? 0;
+    const extra = Math.max(0, H - z);
+    const at = (id: keyof typeof span, cx: number, top: number): GraphicPlace => ({
+      x: cx,
+      y: (top + hOf(id) / 2) / H,
+      w: (span[id] * z) / W,
+      size: 1,
+      align: 'center',
+    });
+    const col = (d: number) => z * d + extra * 0.5;
+    customStart = {
+      kicker: at('kicker', 0.5, z * 0.033),
+      sub: at('sub', 0.5, z * 0.088),
+      title: at('title', 0.5, z * 0.127),
+      accent: at('accent', 0.267 * k, col(0.28)),
+      badge: at('badge', 0.185 * k, col(0.4)),
+      oldPrice: at('oldPrice', 0.352 * k, col(0.4)),
+      bullet1: at('bullet1', 0.2775 * k, col(0.567)),
+      bullet2: at('bullet2', 0.2775 * k, col(0.663)),
+      bullet3: at('bullet3', 0.2775 * k, col(0.759)),
+      footer: at('footer', 0.565 * k, z * 0.815 + extra),
+    };
+    arrange = (els) => stack(els, z * 0.012, 'center');
+  } else if (tpl.id === 'opening') {
+    // เปิดร้าน + มินิคอนเสิร์ต (ผู้ใช้ 27 พ.ย. จากโปสเตอร์ GRAND OPENING เลลมิตร บางแสน, A4 แนวตั้ง) · ตำแหน่ง/ขนาดวัดจากงานนั้น
+    // สี: หัวข้อ/หัวข้อซ้าย = สีหลักเข้ม (พื้นมืด = ขาว) · รายชื่อ = สีหลัก · วันที่/เวลา/คำเชิญ = ขาวขอบสีหลักเข้ม
+    // · ป้ายคู่ = พื้นสีหลักเข้ม ตัวขาว · คำบางใต้หัวข้อ/ติดต่อ/โลโก้ = ขาวมีเงานุ่ม · ประกายดาวขาว 2 ดวง
+    // ภาพเตี้ยกว่า A4 = ย่อทั้งชุด · แผนผังให้ AI (guide): ไม่มีพื้นป้าย ประกาย เงา ขอบ ตัวอักษรสีเข้ม
+    const k = Math.min(1, H / (W * 1.414));
+    const z = W * k;
+    const disp = (w: number) => roleFont(font, 'display', w);
+    const body = (w: number) => roleFont(font, 'body', w);
+    const deep = mixHex(pal.accent, '#000000', 0.45);
+    const mid = mixHex(pal.accent, '#000000', 0.12);
+    const onDark = (ink: string) => ink.toUpperCase() === '#FFFFFF';
+    const white = guide ? pal.ink : '#FFFFFF';
+    const upper = (str: string) => str.toUpperCase();
+    // คำบรรทัดเดียววัดตามหมึก: ขนาดพอดีกว้าง mw (ไม่เกิน size) · stroke = ขอบสีเข้ม (เท่าของขนาด) · shadow = เงานุ่ม
+    const word = (
+      str: string,
+      f: { family: string; weight: number },
+      size: number,
+      mw: number,
+      color: string,
+      o: { spacing?: number; squeeze?: number; stroke?: number; shadow?: boolean } = {},
+    ): El | null => {
+      if (!str) return null;
+      const opts = { ...f, spacing: o.spacing, squeeze: o.squeeze };
+      const probe = inkText(ctx, str, { ...opts, size });
+      const sz = probe.w > mw ? (size * mw) / probe.w : size;
+      const g = sz === size ? probe : inkText(ctx, str, { ...opts, size: sz });
+      const sw = o.stroke && !guide ? sz * o.stroke : 0;
+      const pad = sw / 2;
+      return {
+        w: g.w + pad * 2,
+        h: g.asc + g.desc + pad * 2,
+        draw(c, x, y) {
+          const go = () => g.draw(c, x + pad, y + pad + g.asc, color, sw ? { color: deep, width: sw } : undefined);
+          if (o.shadow) withShadow(c, guide, sz * 0.14, sz * 0.04, go, 'rgba(0,0,0,0.28)');
+          else go();
+        },
+      };
+    };
+    const sparkle = (c: Ctx, cx: number, cy: number, d: number) => {
+      if (guide) return;
+      withShadow(
+        c,
+        guide,
+        d * 0.3,
+        0,
+        () => sparkleEl(d, '#FFFFFF').draw(c, cx - d / 2, cy - d / 2),
+        'rgba(255,255,255,0.7)',
+      );
+    };
+    const withDeco = (el: El | null, deco: (c: Ctx, x: number, y: number, el: El) => void): El | null =>
+      el && {
+        ...el,
+        draw(c, x, y) {
+          deco(c, x, y, el);
+          el.draw(c, x, y);
+        },
+      };
+    // หัวข้อ: คำใหญ่หนาขยายกว้าง + คำบางขาว · ประกายเหนือมุมซ้าย
+    const titleB: Part['build'] = (mw, _a, ink) =>
+      withDeco(
+        stack(
+          [
+            word(
+              upper(t('title')),
+              disp(800),
+              z * 0.2,
+              mw,
+              onDark(ink) && !guide ? '#FFFFFF' : guide ? pal.ink : deep,
+              {
+                squeeze: 1.28,
+                spacing: 0.01,
+              },
+            ),
+            word(upper(t('accent')), disp(300), z * 0.105, mw * 0.62, white, {
+              squeeze: 0.9,
+              spacing: 0.05,
+              shadow: true,
+            }),
+          ],
+          z * 0.022,
+          'center',
+        ),
+        (c, x, y, el) => sparkle(c, x + el.w * 0.06, y - z * 0.02, z * 0.055),
+      );
+    // หัวข้อซ้าย (2 บรรทัดเมื่อแคบ) + รายชื่อทีละบรรทัด (คั่นด้วย , หรือ /)
+    const kickerB: Part['build'] = (mw, _a, ink) => {
+      const dark = onDark(ink) && !guide;
+      const head = textEl(ctx, upper(t('kicker')), {
+        ...disp(700),
+        size: z * 0.036,
+        minSize: z * 0.02,
+        maxWidth: Math.min(mw, z * 0.2),
+        maxHeight: z * 0.1,
+        maxLines: 2,
+        color: dark ? '#FFFFFF' : guide ? pal.ink : deep,
+        align: 'center',
+        pal,
+        guide,
+      });
+      const names = t('bullet1')
+        .split(/\s*[,/\n]\s*/)
+        .filter(Boolean)
+        .map((n) => word(n, body(500), z * 0.038, mw, dark ? '#FFFFFF' : guide ? pal.ink : mid));
+      return stack([head, stack(names, z * 0.008, 'center')], z * 0.012, 'center');
+    };
+    // วันที่: ตัวเลขใหญ่ / เดือน / ปี ขาวขอบเข้ม · ประกายขวาล่าง
+    const dateB: Part['build'] = (mw) =>
+      withDeco(
+        stack(
+          [
+            word(t('date'), disp(800), z * 0.16, mw, white, { stroke: 0.09, spacing: -0.02 }),
+            word(upper(t('price1')), disp(800), z * 0.05, mw, white, { stroke: 0.12 }),
+            word(t('price2'), disp(800), z * 0.075, mw, white, { stroke: 0.11 }),
+          ],
+          z * 0.012,
+          'center',
+        ),
+        (c, x, y, el) => sparkle(c, x + el.w + z * 0.06, y + el.h * 1.25, z * 0.045),
+      );
+    // เวลา: คำเล็กชิดซ้ายเหนือเวลาตัวโต
+    const timeB: Part['build'] = (mw) =>
+      stack(
+        [
+          word(upper(t('price3')), disp(800), z * 0.027, mw, white, { stroke: 0.14, spacing: 0.04 }),
+          word(upper(t('price')), disp(800), z * 0.13, mw, white, { stroke: 0.09 }),
+        ],
+        z * 0.008,
+        'left',
+      );
+    const inviteB: Part['build'] = (mw) => word(t('sub'), body(500), z * 0.033, mw, white, { stroke: 0.14 });
+    // ป้ายคู่: กล่องพื้นสีหลักเข้มติดกัน ขอบขาวจาง ตัวขาว · สูงเท่ากัน
+    const boxesB: Part['build'] = (mw) => {
+      const cells = [t('badge'), t('oldPrice')]
+        .filter(Boolean)
+        .map((str) => word(str, body(500), z * 0.024, mw / 2 - z * 0.04, white)!);
+      if (!cells.length) return null;
+      const padX = z * 0.022,
+        h = Math.max(...cells.map((e) => e.h)) + z * 0.045;
+      const widths = cells.map((e) => e.w + padX * 2);
+      return {
+        w: widths.reduce((a, b) => a + b, 0),
+        h,
+        draw(c, x, y) {
+          let left = x;
+          cells.forEach((e, i) => {
+            if (!guide) {
+              c.save();
+              c.fillStyle = `${deep}E6`;
+              c.fillRect(left, y, widths[i], h);
+              c.strokeStyle = 'rgba(255,255,255,0.45)';
+              c.lineWidth = Math.max(1, z * 0.0025);
+              c.strokeRect(left + c.lineWidth / 2, y + c.lineWidth / 2, widths[i] - c.lineWidth, h - c.lineWidth);
+              c.restore();
+            }
+            e.draw(c, left + padX, y + (h - e.h) / 2);
+            left += widths[i];
+          });
+        },
+      };
+    };
+    const contactB: Part['build'] = (mw) => word(t('footer'), body(400), z * 0.019, mw, white, { shadow: true });
+    // โลโก้: ชื่อร้านตัวหนา + คำเล็กใต้ ขาวมีเงา
+    const logoB: Part['build'] = (mw) =>
+      stack(
+        [
+          word(t('bullet2'), disp(700), z * 0.06, mw, white, { shadow: true }),
+          word(t('bullet3'), body(400), z * 0.017, mw, white, { shadow: true, spacing: 0.04 }),
+        ],
+        z * 0.006,
+        'center',
+      );
+    const span = {
+      title: 0.84,
+      kicker: 0.34,
+      date: 0.3,
+      price: 0.36,
+      sub: 0.72,
+      badge: 0.64,
+      footer: 0.6,
+      bullet2: 0.26,
+    };
+    parts = [
+      part('title', span.title * W, titleB, 'center'),
+      part('kicker', span.kicker * W, kickerB, 'center'),
+      part('date', span.date * W, dateB, 'center'),
+      part('price', span.price * W, timeB, 'left'),
+      part('sub', span.sub * W, inviteB, 'center'),
+      part('badge', span.badge * W, boxesB, 'center'),
+      part('footer', span.footer * W, contactB, 'left'),
+      part('bullet2', span.bullet2 * W, logoB, 'center'),
+    ];
+    // ตำแหน่งเริ่ม (วัดจากงานจริง): หัวข้อ/หัวข้อซ้ายนับจากขอบบน · ที่เหลือนับจากขอบล่าง (ระยะเป็นเท่าของ z)
+    const hOf = (id: keyof typeof span) =>
+      parts.find((p) => p.id === id)!.build(span[id] * W, 'center', pal.ink)?.h ?? 0;
+    const at = (id: keyof typeof span, x: number, cy: number, align: Align = 'center'): GraphicPlace => ({
+      x: align === 'left' ? x + span[id] / 2 : x,
+      y: cy / H,
+      w: span[id],
+      size: 1,
+      align,
+    });
+    const fromBottom = (d: number) => H - z * d;
+    customStart = {
+      title: at('title', 0.5, z * 0.1 + hOf('title') / 2),
+      kicker: at('kicker', 0.22, z * 0.365 + hOf('kicker') / 2),
+      date: at('date', 0.81, fromBottom(0.66)),
+      price: at('price', 0.35, fromBottom(0.36), 'left'),
+      sub: at('sub', 0.5, fromBottom(0.252)),
+      badge: at('badge', 0.5, fromBottom(0.184)),
+      footer: at('footer', 0.025, fromBottom(0.066), 'left'),
+      bullet2: at('bullet2', 0.83, fromBottom(0.087)),
+    };
+    arrange = (els) => stack(els, z * 0.012, 'center');
   } else if (tpl.id === 'artist') {
     // ศิลปิน ชื่อยักษ์หลังตัว (ผู้ใช้ 27 พ.ย. จากโปสเตอร์ Atom live at Thirdpark, A4 แนวตั้ง) · ตำแหน่ง/ขนาดวัดจากงานนั้น
     // ชื่อตัวยักษ์ (title อยู่หลังตัวหลัก: tpl.behind) สองบรรทัดคำเดิม บรรทัดบนชิดขวา บรรทัดล่างชิดซ้าย

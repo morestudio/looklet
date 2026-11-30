@@ -167,6 +167,12 @@ const FONT_MAP: Record<PosterFontId, PosterFontSpec> = {
   },
   plex: { display: plex.style.fontFamily, body: plex.style.fontFamily },
   pridi: { display: pridi.style.fontFamily, body: plex.style.fontFamily, displayWeight: 700, displayNoItalic: true },
+  retro: {
+    display: chonburi.style.fontFamily,
+    body: kanit.style.fontFamily,
+    displayWeight: 400,
+    displayNoItalic: true,
+  },
 };
 const fontSpecOf = (d: Pick<PosterDoc, 'template' | 'font'>) => FONT_MAP[resolvedFontId(d)];
 
@@ -190,6 +196,8 @@ const START: PosterDoc = {
   bg: { kind: 'scene', id: DESIGN_SCENE.id },
 };
 const FEATURED_GRAPHICS = [
+  'perks',
+  'opening',
   'artist',
   'promo',
   'bigprice',
