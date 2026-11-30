@@ -600,8 +600,12 @@ export default function Poster() {
   const scene = doc.bg.kind === 'scene' ? sceneOf(doc.bg.id) : null;
   // ก่อนสร้างภาพ: รูปฉากของผู้ใช้ หรือสีของการ์ดฉาก (ใช้เป็นพื้นของภาพวางผังที่ส่งให้ AI ด้วย)
   // AI ออกแบบให้: ตัวอย่างใช้สีหลักของกราฟิก (พื้นหลังจริงจะออกมาในสีนี้)
-  const draftBackdrop: Backdrop =
-    doc.bg.kind === 'photo' && bgPhoto
+  // ไม่ตัดพื้นหลัง (ผู้ใช้ 30 พ.ย.): รูปตัวหลักทั้งรูป (พื้นหลังของรูปเอง) เป็นภาพโปสเตอร์เลย วางกราฟิกทับ ดาวน์โหลดได้ไม่ต้องใช้ AI
+  //   กด สร้างภาพด้วย AI ยังได้เหมือนเดิม (AI เลือกตัวหลักจากรูปแล้วจัดลงฉากที่เลือก)
+  const wholePhoto = whole && pieces.length === 1 ? pieces[0].photo.img : null;
+  const draftBackdrop: Backdrop = wholePhoto
+    ? { image: wholePhoto }
+    : doc.bg.kind === 'photo' && bgPhoto
       ? { image: bgPhoto.img }
       : {
           gradient:
@@ -626,14 +630,20 @@ export default function Poster() {
   // ชื่อหลังตัวคน (ผู้ใช้ 27 พ.ย.): ภาพที่สร้างแล้ว = ตัดคนจากภาพ AI ในเบราว์เซอร์ (ฟรี) วาดทับชิ้นหลังตัว · ตัดครั้งเดียวต่อภาพ
   // ไม่เจอคน = แตะกลางตัวหลักที่วางไว้ · ระหว่างตัด ยังไม่วาดชิ้นหลังตัว (ไม่ให้ชื่อทับหน้าแวบหนึ่ง) · ตัดไม่ได้ = ชื่ออยู่บนภาพ
   const hasBehind = items.some((i) => i.behind);
-  const frontNow = shown && hasBehind ? (front?.src === shown.src ? front : undefined) : null;
+  // ภาพที่กราฟิกวางทับ: ภาพจาก AI หรือรูปทั้งรูป (ไม่ตัดพื้นหลัง) · ชื่อหลังตัวคนใช้ได้กับทั้งสองแบบ
+  const base = shown
+    ? { src: shown.src, img: shown.img }
+    : wholePhoto
+      ? { src: `whole:${pieces[0].id}`, img: wholePhoto }
+      : null;
+  const frontNow = base && hasBehind ? (front?.src === base.src ? front : undefined) : null;
   const frontWait = frontNow === undefined;
   const frontLayer = { front: frontNow?.cut ?? null, back: !frontWait };
   const frontFor = useRef('');
   useEffect(() => {
-    if (!shown || !hasBehind || frontFor.current === shown.src) return;
-    frontFor.current = shown.src;
-    const { src, img } = shown;
+    if (!base || !hasBehind || frontFor.current === base.src) return;
+    frontFor.current = base.src;
+    const { src, img } = base;
     const taps = placed
       .map((p) => ({ x: p.rect.x + p.rect.w / 2, y: p.rect.y + p.rect.h / 2 }))
       .filter((t) => t.x > 0 && t.x < 1 && t.y > 0 && t.y < 1);
@@ -644,16 +654,16 @@ export default function Poster() {
         return null;
       })
       .then((cut) => setFront({ src, cut }));
-    // placed = ที่วางตอนนี้ (ใช้เป็นจุดแตะสำรองเท่านั้น)
+    // placed = ที่วางตอนนี้ (ใช้เป็นจุดแตะสำรองเท่านั้น) · base เปลี่ยนเมื่อ src เปลี่ยน
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, hasBehind]);
+  }, [base?.src, hasBehind]);
   // ตรวจพื้นใต้แต่ละชิ้น -> สีตัวอักษรของชิ้นนั้น (ชิ้นบนพื้นมืด = ขาว ชิ้นบนพื้นสว่าง = เข้ม)
   const checks = useMemo(
     () =>
       items.length ? checkAreas(backdrop, doc.aspect, Object.fromEntries(items.map((i) => [i.id, i.bounds]))) : null,
     // backdrop เปลี่ยนตามภาพ/รูปฉาก/ฉากที่เลือก (ไม่ใส่ object ที่สร้างใหม่ทุก render)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, doc.aspect, shown, bgPhoto, doc.bg],
+    [items, doc.aspect, shown, bgPhoto, doc.bg, wholePhoto],
   );
 
   // ฟอนต์โหลดเสร็จ -> วัด/วาดใหม่ (canvas ไม่วาดใหม่เองเหมือนตัวหนังสือในหน้าเว็บ)
@@ -1050,12 +1060,12 @@ export default function Poster() {
   }
 
   async function download() {
-    if (!shown) return toast.warn('กด "สร้างภาพด้วย AI" ก่อน');
+    if (!base) return toast.warn('กด "สร้างภาพด้วย AI" ก่อน หรือกด "ไม่ตัดพื้นหลัง" ในขั้นที่ 1 เพื่อใช้รูปของคุณทั้งรูป');
     if (frontWait) return toast.warn('รอสักครู่ กำลังแยกคนออกจากชื่อตัวโต');
     try {
       const { w, h } = posterSize(doc.aspect, 2160);
       const cv = makeCanvas(w, h);
-      renderPoster(cv.getContext('2d')!, w, h, doc, { image: shown.img }, activeFont, checks, frontLayer);
+      renderPoster(cv.getContext('2d')!, w, h, doc, { image: base.img }, activeFont, checks, frontLayer);
       await saveImageFile(await canvasJpeg(cv), `lolo-poster-${stamp()}.jpg`);
     } catch (err) {
       console.warn('ดาวน์โหลดไม่สำเร็จ', err);
@@ -1406,7 +1416,7 @@ export default function Poster() {
             </div>
             <p className="note">
               {wholeOn
-                ? 'ไม่ตัดพื้นหลัง: AI เลือกตัวหลักจากรูปเอง และวางขนาดเอง'
+                ? 'ไม่ตัดพื้นหลัง: ใช้รูปนี้ทั้งรูปเป็นภาพโปสเตอร์ วางกราฟิกแล้วกดดาวน์โหลดได้เลย ไม่ใช้ AI · หรือกด สร้างภาพด้วย AI ให้ AI จัดรูปนี้ลงในฉากที่เลือก'
                 : !a.work
                   ? a.busy
                     ? 'กำลังเตรียมตัดพื้นหลัง...'
@@ -1799,11 +1809,13 @@ export default function Poster() {
       : null
     : !pieces.length
       ? 'เพิ่มรูปสินค้า / อาหารในขั้นที่ 1'
-      : doc.bg.kind === 'photo' && !bgPhoto
-        ? 'เพิ่มรูปฉากของคุณในขั้นที่ 2'
-        : scene?.kind === 'design'
-          ? 'ตัวอย่างสีหลักของกราฟิก · AI จะออกแบบพื้นหลังจากสินค้า คำบนกราฟิก และสีนี้ จัดภาพให้เข้ากับกราฟิก'
-          : `ตัวอย่าง${doc.bg.kind === 'photo' ? 'จากรูปฉากของคุณ' : `สีของ "${scene?.name ?? 'ฉาก'}"`} · AI จะวางรูปของคุณลงในฉาก จัดภาพให้เข้ากับกราฟิกนี้`;
+      : wholePhoto
+        ? 'รูปของคุณทั้งรูป · กดดาวน์โหลดได้เลย ไม่ใช้ AI · หรือกด สร้างภาพด้วย AI ให้ AI จัดรูปนี้ลงในฉากที่เลือก'
+        : doc.bg.kind === 'photo' && !bgPhoto
+          ? 'เพิ่มรูปฉากของคุณในขั้นที่ 2'
+          : scene?.kind === 'design'
+            ? 'ตัวอย่างสีหลักของกราฟิก · AI จะออกแบบพื้นหลังจากสินค้า คำบนกราฟิก และสีนี้ จัดภาพให้เข้ากับกราฟิก'
+            : `ตัวอย่าง${doc.bg.kind === 'photo' ? 'จากรูปฉากของคุณ' : `สีของ "${scene?.name ?? 'ฉาก'}"`} · AI จะวางรูปของคุณลงในฉาก จัดภาพให้เข้ากับกราฟิกนี้`;
   const checkList = Object.values(checks ?? {});
   const inks = new Set(checkList.map((c) => c?.ink));
   const checkText = checkList.length
@@ -1883,7 +1895,7 @@ export default function Poster() {
           <div className="stage-tools">
             <button
               className="btn btn-secondary tool"
-              disabled={busy !== null || !shown}
+              disabled={busy !== null || !base}
               onClick={() => void download()}
             >
               <IconDownload /> ดาวน์โหลด
