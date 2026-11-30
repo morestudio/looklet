@@ -666,7 +666,14 @@ type Ink = {
   w: number;
   asc: number;
   desc: number;
-  draw: (c: Ctx, x: number, base: number, color: string, stroke?: { color: string; width: number }) => void;
+  // color = สีหรือไล่สี (ไล่สีใช้พิกัดเทียบจุดเริ่มเส้นฐาน: y ติดลบ = เหนือเส้นฐาน)
+  draw: (
+    c: Ctx,
+    x: number,
+    base: number,
+    color: string | CanvasGradient,
+    stroke?: { color: string; width: number },
+  ) => void;
 };
 function inkText(
   ctx: Ctx,
@@ -3084,6 +3091,189 @@ function templateParts(ctx: Ctx, doc: PosterDoc, fontArg: FontArg, W: number, H:
       part('date', maxW, text('date', { weight: 700, size: u * 0.058, maxHeight: maxH * 0.16, maxLines: 1 })),
     ];
     arrange = (els) => stack(els, u * 0.012, align);
+  } else if (tpl.id === 'notecard') {
+    // หัวข้อขอบขาว + การ์ดสมุด (ผู้ใช้ 30 พ.ย. ให้ Buzz pet food จากโพสต์ Buzz Beyond Cat 1:1) · ตำแหน่ง/ขนาดวัดจากงานนั้น
+    // โลโก้แบรนด์มุมขวาบน (มงกุฎ + ชื่อ + เส้นใต้) · หัวข้อสองบรรทัดกลางบน ตัวหนาไล่สีน้ำเงินเข้ม ขอบขาวหนา เงานุ่ม
+    // · การ์ดกระดาษสมุดด้านล่าง (ขาวโปร่งนิดๆ แผ่นหลังซ้อน รูเจาะแถวบน เทปเหลืองเฉียงมุมซ้าย) คำสองบรรทัดกลางการ์ด
+    // สี: ตัวอักษร = ink ของชุดสี (บรรทัดหัวข้อไล่ไปทางสีหลักด้านบน) ขอบขาวอ่านได้ทุกพื้น · โลโก้บนพื้นมืด = ขาว
+    // ภาพเตี้ยกว่า 1:1 = ย่อทั้งชุด · ภาพสูงกว่า: หัวบนนับจากขอบบน การ์ดชิดล่าง
+    // แผนผังให้ AI (guide): ไม่มีการ์ด รูเจาะ เทป มงกุฎ เส้นใต้ ขอบ เงา · ตัวอักษรสีเข้ม ขนาดเท่าเดิม
+    const k = Math.min(1, H / W);
+    const z = W * k;
+    const disp = (w: number) => roleFont(font, 'display', w);
+    const body = (w: number) => roleFont(font, 'body', w);
+    const navy = pal.ink;
+    const bright = mixHex(pal.ink, pal.accent, 0.45);
+    type SLine = { s: string; size: number; f: { family: string; weight: number } };
+    // ข้อความแบบสติ๊กเกอร์: ขอบขาวหนา + เงานุ่มสีน้ำเงิน แล้วเติมสี (ไล่จากบนสว่างกว่าเมื่อ fade) · ทุกบรรทัดย่อเท่ากันให้พอดี mw
+    const sticker = (lines: SLine[], mw: number, align: Align, gap: number, strokeK: number, fade: boolean) => {
+      const ok = lines.filter((l) => l.s);
+      if (!ok.length) return null;
+      const make = (sc: number) =>
+        ok.map((l) => {
+          const size = l.size * sc;
+          return { g: inkText(ctx, l.s, { ...l.f, size }), sw: guide ? 0 : size * strokeK, size };
+        });
+      let gs = make(1);
+      const sc = Math.min(1, mw / Math.max(...gs.map(({ g, sw }) => g.w + sw)));
+      if (sc < 1) gs = make(sc);
+      return stack(
+        gs.map(({ g, sw, size }) => ({
+          w: g.w + sw,
+          h: g.asc + g.desc + sw,
+          draw(c: Ctx, x: number, y: number) {
+            const px = x + sw / 2,
+              base = y + sw / 2 + g.asc;
+            if (guide) return g.draw(c, px, base, pal.ink);
+            withShadow(
+              c,
+              guide,
+              size * 0.22,
+              size * 0.07,
+              () => g.draw(c, px, base, '#FFFFFF', { color: '#FFFFFF', width: sw }),
+              'rgba(20,60,120,0.35)',
+            );
+            const grad = c.createLinearGradient(0, -g.asc, 0, g.desc);
+            grad.addColorStop(0, fade ? bright : navy);
+            grad.addColorStop(1, navy);
+            g.draw(c, px, base, grad);
+          },
+        })),
+        gap * sc,
+        align,
+      );
+    };
+    // โลโก้: มงกุฎ + ชื่อแบรนด์ (ฟอนต์ display) + เส้นใต้
+    const brandB: Part['build'] = (mw, _a, ink) => {
+      const str = t('kicker');
+      if (!str) return null;
+      const col = !guide && ink.toUpperCase() === '#FFFFFF' ? '#FFFFFF' : navy;
+      const f = { ...disp(700), spacing: 0.02 };
+      let g = inkText(ctx, str, { ...f, size: z * 0.03 });
+      if (g.w > mw) g = inkText(ctx, str, { ...f, size: (z * 0.03 * mw) / g.w });
+      const cw = z * 0.04,
+        ch = z * 0.02,
+        gap = z * 0.006,
+        lw = Math.max(1, z * 0.0025),
+        ul = g.w + z * 0.012;
+      const w = Math.max(ul, cw);
+      return {
+        w,
+        h: ch + gap + g.asc + g.desc + gap * 1.3 + lw,
+        draw(c, x, y) {
+          if (!guide) drawCrown(c, x + w / 2, y, cw, ch, col);
+          const base = y + ch + gap + g.asc;
+          g.draw(c, x + (w - g.w) / 2, base, col);
+          if (guide) return;
+          c.save();
+          c.fillStyle = col;
+          c.fillRect(x + (w - ul) / 2, base + g.desc + gap * 1.3, ul, lw);
+          c.restore();
+        },
+      };
+    };
+    const titleB: Part['build'] = (mw, a) =>
+      sticker(
+        [
+          { s: t('accent'), size: z * 0.051, f: body(700) },
+          { s: t('title'), size: z * 0.064, f: body(700) },
+        ],
+        mw,
+        a,
+        z * 0.012,
+        0.2,
+        true,
+      );
+    // การ์ดกระดาษสมุด: กว้างเต็มกรอบของชิ้น (ลากข้างเพื่อปรับ) · สูงพอสำหรับแถวรูเจาะ + คำ
+    const cardB: Part['build'] = (mw) => {
+      const txt = sticker(
+        [
+          { s: t('sub'), size: z * 0.044, f: body(700) },
+          { s: t('footer'), size: z * 0.038, f: body(700) },
+        ],
+        mw * 0.84,
+        'center',
+        z * 0.012,
+        0.16,
+        false,
+      );
+      if (!txt) return null;
+      const w = mw,
+        band = z * 0.045,
+        h = Math.max(z * 0.18, band + txt.h + z * 0.05);
+      return {
+        w,
+        h,
+        draw(c, x, y) {
+          if (!guide) {
+            c.save();
+            c.fillStyle = 'rgba(212,233,248,0.85)'; // แผ่นหลังซ้อน
+            c.fillRect(x + z * 0.01, y + z * 0.01, w, h);
+            c.restore();
+            withShadow(
+              c,
+              guide,
+              z * 0.03,
+              z * 0.01,
+              () => {
+                c.fillStyle = 'rgba(255,255,255,0.9)';
+                c.fillRect(x, y, w, h);
+              },
+              'rgba(30,80,140,0.22)',
+            );
+            c.save();
+            c.strokeStyle = 'rgba(140,180,215,0.55)';
+            c.lineWidth = Math.max(1, z * 0.002);
+            c.strokeRect(x, y, w, h);
+            const r = z * 0.012,
+              step = z * 0.0365,
+              cy = y + z * 0.03;
+            const n = Math.max(1, Math.floor((w - z * 0.1) / step) + 1);
+            const x0 = x + (w - (n - 1) * step) / 2;
+            for (let i = 0; i < n; i++) {
+              const cx = x0 + i * step;
+              const hole = c.createRadialGradient(cx, cy - r * 0.4, r * 0.1, cx, cy, r);
+              hole.addColorStop(0, '#8FABCA');
+              hole.addColorStop(1, '#CDDCEC');
+              c.fillStyle = hole;
+              c.beginPath();
+              c.arc(cx, cy, r, 0, Math.PI * 2);
+              c.fill();
+            }
+            // เทปเหลืองเฉียงที่มุมซ้ายบน (ยื่นออกนอกการ์ด)
+            c.translate(x + z * 0.03, y + z * 0.03);
+            c.rotate(-0.7);
+            const L = z * 0.17,
+              T = z * 0.05;
+            const tape = c.createLinearGradient(0, -T / 2, 0, T / 2);
+            tape.addColorStop(0, 'rgba(248,214,110,0.95)');
+            tape.addColorStop(1, 'rgba(244,182,48,0.95)');
+            c.fillStyle = tape;
+            c.fillRect(-L / 2, -T / 2, L, T);
+            c.restore();
+          }
+          txt.draw(c, x + (w - txt.w) / 2, y + band + (h - band - txt.h) / 2 - z * 0.015);
+        },
+      };
+    };
+    const span = { kicker: 0.14, title: 0.84, sub: 0.9 };
+    const builds: Record<keyof typeof span, Part['build']> = { kicker: brandB, title: titleB, sub: cardB };
+    const ids = Object.keys(span) as (keyof typeof span)[];
+    parts = ids.map((id) => part(id, span[id] * z, builds[id], 'center'));
+    const hOf = (id: keyof typeof span) => builds[id](span[id] * z, 'center', pal.ink)?.h ?? 0;
+    const at = (id: keyof typeof span, cx: number, top: number): GraphicPlace => ({
+      x: cx,
+      y: (top + hOf(id) / 2) / H,
+      w: (span[id] * z) / W,
+      size: 1,
+      align: 'center',
+    });
+    customStart = {
+      kicker: at('kicker', 1 - 0.08 * k, z * 0.024),
+      title: at('title', 0.5, z * 0.068),
+      sub: at('sub', 0.5, H - z * 0.085 - hOf('sub')),
+    };
+    arrange = (els) => stack(els, z * 0.012, 'center');
   } else if (tpl.id === 'perks') {
     // สินค้า + จุดเด่น (ผู้ใช้ 30 พ.ย. ให้บัญชี Buzz pet food จากโพสต์ Magic Meal 1:1) · ตำแหน่ง/ขนาดวัดจากงานนั้น
     // แบรนด์ + มงกุฎ · บรรทัดไทย · ชื่อสินค้าตัวโลโก้ (ฟอนต์ display บีบแคบ) มีประกายสองข้าง · หัวข้อ · ป้ายกลมสองอัน
@@ -3292,9 +3482,7 @@ function templateParts(ctx: Ctx, doc: PosterDoc, fontArg: FontArg, W: number, H:
               cy = y + R;
             if (!guide) {
               const outer = () =>
-                scallop
-                  ? sealPath(c, cx, cy, R, 15, 0.055)
-                  : (c.beginPath(), c.arc(cx, cy, R * 0.97, 0, Math.PI * 2));
+                scallop ? sealPath(c, cx, cy, R, 15, 0.055) : (c.beginPath(), c.arc(cx, cy, R * 0.97, 0, Math.PI * 2));
               withShadow(
                 c,
                 guide,
@@ -3356,7 +3544,8 @@ function templateParts(ctx: Ctx, doc: PosterDoc, fontArg: FontArg, W: number, H:
         const left = rx + ring + z * 0.01,
           right = h * 0.3;
         const detail = (l: string) => /\d/.test(l) || !hasThai(l);
-        const bold = ls.length === 1 ? 0 : detail(ls[0]) && !detail(ls[1]) ? 1 : !detail(ls[0]) && detail(ls[1]) ? 0 : 1;
+        const bold =
+          ls.length === 1 ? 0 : detail(ls[0]) && !detail(ls[1]) ? 1 : !detail(ls[0]) && detail(ls[1]) ? 0 : 1;
         const tb = block(
           ls.map((s, i) =>
             i === bold

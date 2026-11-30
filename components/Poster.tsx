@@ -196,6 +196,7 @@ const START: PosterDoc = {
   bg: { kind: 'scene', id: DESIGN_SCENE.id },
 };
 const FEATURED_GRAPHICS = [
+  'notecard',
   'perks',
   'opening',
   'artist',

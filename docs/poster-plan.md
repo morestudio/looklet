@@ -110,6 +110,9 @@ or much typing.
   name as a logo. Colours follow the main colour (choose a blue for the reference's look).
 - **Your own picture, no AI (user, 30 Nov).** ไม่ตัดพื้นหลัง shows the whole photo (its own background included) as the
   poster picture; put the graphic on it and press ดาวน์โหลด: free, no AI. Not saved in ภาพที่สร้างแล้ว.
+- **Outlined headline + notebook card (user, 30 Nov, for Buzz pet food).** หัวข้อขอบขาว + การ์ดสมุด, modelled on the
+  Buzz Beyond Cat post: logo top right, two-line headline with a thick white outline, notebook-paper card with punched
+  holes and yellow tape at the bottom. New ready-made colour ฟ้าใส gives the post's look.
 - **Product + key points (user, 30 Nov, for Buzz pet food).** สินค้า + จุดเด่น, modelled on Buzz's Magic Meal post:
   brand with a crown, product name as a logo, a headline, two round badges, three dark capsule bars with icons picked
   from their words, and a callout with an arrow; " / " in a field starts a new line. New font pair ชลบุรี + คณิต and
