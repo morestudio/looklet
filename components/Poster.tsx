@@ -584,7 +584,7 @@ export default function Poster() {
   function revertGraphic() {
     const f = shown?.first;
     if (!f) return;
-    setDoc((d) => ({ ...d, ...f, font: f.font, effect: f.effect, hidden: f.hidden ?? [] }));
+    setDoc((d) => ({ ...d, ...f, font: f.font, effect: f.effect, hidden: f.hidden ?? [], colors: f.colors ?? {} }));
     setSelected(null);
     setGroup({ key: '', ids: [] });
   }
@@ -904,6 +904,7 @@ export default function Poster() {
         place: startPlace(next.zones[0], d.aspect),
         items: {},
         hidden: [],
+        colors: {},
       };
     });
     // ยังไม่สร้างภาพ = ขยับตัวหลักที่ตัดแล้วทุกชิ้นหลบโซนของแบบใหม่ให้อัตโนมัติ
@@ -964,6 +965,7 @@ export default function Poster() {
             font: next.graphic.font,
             effect: next.graphic.effect,
             hidden: next.graphic.hidden ?? [],
+            colors: next.graphic.colors ?? {},
           }
         : d;
       return { ...base, aspect: fit?.id ?? d.aspect };
@@ -1327,6 +1329,33 @@ export default function Poster() {
   }
   const alignNow =
     (selText && doc.items[selText]?.align) || (groupTexts[0] && doc.items[groupTexts[0]]?.align) || doc.place.align;
+
+  // สีตัวอักษร (ผู้ใช้ 30 พ.ย. "change just font color"): ชิ้นที่เลือก / ข้อความในกลุ่ม / ไม่ได้เลือก = ทุกชิ้น
+  // เปลี่ยนแค่ตัวอักษร: สีหลัก พื้นหลัง AI กล่อง ป้าย ขอบ เหมือนเดิม · ตามแบบ = เอาสีที่เลือกออก
+  const colorTargets: SectionId[] = selText
+    ? [selText]
+    : groupTexts.length
+      ? groupTexts
+      : tpl.sections.filter((id) => id !== 'rule');
+  const targetColors = new Set(colorTargets.map((id) => doc.colors?.[id] ?? ''));
+  const textColorNow = targetColors.size === 1 ? [...targetColors][0] : null; // '' = ตามแบบ · null = หลายสี
+  function setTextColor(c: string) {
+    setDoc((d) => {
+      const colors = { ...(d.colors ?? {}) };
+      for (const id of colorTargets) {
+        if (c) colors[id] = c;
+        else delete colors[id];
+      }
+      return { ...d, colors };
+    });
+  }
+  const textSwatches = [
+    ...new Set(
+      ['#ffffff', '#111111', palette.ink, palette.accent, '#f7c843', '#e23b2e', ...savedColors].map((c) =>
+        c.toLowerCase(),
+      ),
+    ),
+  ];
 
   const setOwnBg = (p: Photo) => {
     setBgPhoto(p);
@@ -1757,6 +1786,55 @@ export default function Poster() {
                 เอาสีนี้ออกจากสีของฉัน
               </button>
             )}
+          </Section>
+          <Section
+            title="สีตัวอักษร"
+            note={`${
+              selText
+                ? `ชิ้นที่เลือก: ${sectionName(tpl, selText)}`
+                : groupTexts.length
+                  ? `${groupTexts.length} ชิ้นที่เลือก`
+                  : 'ทุกชิ้น'
+            } · ${textColorNow === null ? 'หลายสี' : textColorNow ? textColorNow.toUpperCase() : 'ตามแบบ'}`}
+          >
+            <div className="chips">
+              <button
+                type="button"
+                title="สีตัวอักษรตามแบบกราฟิกและชุดสี"
+                aria-pressed={textColorNow === ''}
+                className={'chip' + (textColorNow === '' ? ' active' : '')}
+                onClick={() => setTextColor('')}
+              >
+                ตามแบบ
+              </button>
+              {textSwatches.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  title={`สีตัวอักษร ${c.toUpperCase()}`}
+                  aria-label={`สีตัวอักษร ${c.toUpperCase()}`}
+                  aria-pressed={textColorNow === c}
+                  className={'swatch' + (textColorNow === c ? ' active' : '')}
+                  style={{ background: c }}
+                  onClick={() => setTextColor(c)}
+                />
+              ))}
+              {/* เลือกสีเอง: ตัวเลือกสีของเครื่อง เริ่มจากสีที่ใช้อยู่ (ไม่เก็บลงสีของฉัน: สีของฉันเป็นสีหลัก) */}
+              <label
+                title="เลือกสีตัวอักษรเอง"
+                className={
+                  'swatch swatch-custom' + (textColorNow && !textSwatches.includes(textColorNow) ? ' active' : '')
+                }
+                style={textColorNow && !textSwatches.includes(textColorNow) ? { background: textColorNow } : undefined}
+              >
+                <input
+                  type="color"
+                  aria-label="เลือกสีตัวอักษรเอง"
+                  value={textColorNow || palette.ink.toLowerCase()}
+                  onChange={(e) => setTextColor(e.target.value.toLowerCase())}
+                />
+              </label>
+            </div>
           </Section>
         </details>
       </>

@@ -1692,6 +1692,26 @@ test('notecard template (30 Nov, Buzz pet food): logo, outlined headline, notebo
   assert.deepEqual(g.hidden, ['kicker'], 'the logo can be deleted on its own');
 });
 
+test('font colour per part (30 Nov): stored with the graphic, only known parts and #rrggbb', () => {
+  const { app } = setup();
+  const p = app('lib/poster.ts');
+  const tpl = p.templateOf('notecard');
+  const place = { x: 0.5, y: 0.2, w: 0.9, size: 1, align: 'center' };
+  const base = { template: 'notecard', place, items: {}, palette: 'sky', texts: p.sampleTexts(tpl) };
+  assert.equal('colors' in p.readGraphic(base, '1:1'), false, 'no colours = no key (older graphics read the same)');
+  const g = p.readGraphic(
+    { ...base, colors: { title: '#E23B2E', sub: 'red', kicker: '#fff', badge: '#000000', footer: '#111111' } },
+    '1:1',
+  );
+  assert.deepEqual(g.colors, { title: '#e23b2e' }, 'lower case; bad values and parts this design lacks dropped');
+  const doc = { ...base, aspect: '1:1', extra: '', bg: { kind: 'scene', id: 'ai-design' } };
+  assert.equal('colors' in p.graphicOf({ ...doc, colors: {} }), false);
+  assert.deepEqual(p.graphicOf({ ...doc, colors: { sub: '#ffffff' } }).colors, { sub: '#ffffff' });
+  assert.deepEqual(p.readGraphic(JSON.stringify(p.graphicOf({ ...doc, colors: { sub: '#ffffff' } })), '1:1').colors, {
+    sub: '#ffffff',
+  });
+});
+
 test('poster access (27 Nov): superadmin, Tae Morestudio and Buzz pet food only', () => {
   const { app } = setup();
   const { canUsePoster } = app('lib/account.ts');
