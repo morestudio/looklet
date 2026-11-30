@@ -165,7 +165,8 @@ test('graphic place: start spots, old saved places, layout frame; the area sent 
   assert.ok(isAreas(apart));
   assert.equal(isAreas([]), false);
   assert.equal(isAreas(Array(7).fill(date)), true, '7 blocks are fine since 26 Nov (promo at 9:16)');
-  assert.equal(isAreas(Array(13).fill(date)), false, 'at most MAX_AREAS (12)');
+  assert.equal(isAreas(Array(24).fill(date)), true, '24 since 30 Nov: pasted parts add areas');
+  assert.equal(isAreas(Array(25).fill(date)), false, 'at most MAX_AREAS (24)');
   // no size limit since 26 Nov: large blocks together are allowed
   assert.equal(
     isAreas([
@@ -1759,6 +1760,64 @@ test('keep the stage picture without AI (30 Nov): saved like a poster result, no
   const customer = setup({ customer: true });
   assert.equal((await customer.app('app/api/poster/keep/route.ts').POST(ok)).status, 403, 'poster accounts only');
   assert.equal(customer.saved.length, 0);
+});
+
+test('pasted parts (30 Nov): stored with the graphic, only known templates/parts/fields, capped', () => {
+  const { app } = setup();
+  const p = app('lib/poster.ts');
+  const place = { x: 0.5, y: 0.2, w: 0.9, size: 1, align: 'center' };
+  const base = { template: 'notecard', place, items: {}, palette: 'sky', texts: { title: 'หัวข้อ' } };
+  assert.equal('extras' in p.readGraphic(base, '1:1'), false, 'none = no key (older graphics read the same)');
+  const badge = {
+    id: 'x:ab12cd34',
+    template: 'perks',
+    section: 'badge',
+    fields: ['badge', 'price', 'title', 'nope'],
+    texts: { badge: 'บำรุงขน', price: 'ด้วยโอเมก้า 3&6', title: 'ไม่ใช่ของชิ้นนี้', sub: 'x' },
+    place: { x: 0.2, y: 0.5, w: 0.17, size: 1.2, align: 'center' },
+    color: '#E23B2E',
+  };
+  const g = p.readGraphic({ ...base, extras: [badge] }, '1:1');
+  assert.deepEqual(g.extras, [
+    {
+      id: 'x:ab12cd34',
+      template: 'perks',
+      section: 'badge',
+      fields: ['title', 'badge', 'price'],
+      texts: { title: 'ไม่ใช่ของชิ้นนี้', badge: 'บำรุงขน', price: 'ด้วยโอเมก้า 3&6' },
+      place: { x: 0.2, y: 0.5, w: 0.17, size: 1.2, align: 'center' },
+      color: '#e23b2e',
+    },
+  ]);
+  const bad = [
+    { ...badge, id: 'x:ab12cd34' }, // repeat id
+    { ...badge, id: 'bad id' },
+    { ...badge, id: 'x:zz99zz99', template: 'nope' },
+    { ...badge, id: 'x:yy88yy88', section: 'footer' }, // perks has a footer part: fine
+    { ...badge, id: 'x:ww77ww77', section: 'date' }, // perks has no date part
+    { ...badge, id: 'x:vv66vv66', place: null },
+  ];
+  const g2 = p.readGraphic({ ...base, extras: [badge, ...bad] }, '1:1');
+  assert.deepEqual(
+    g2.extras.map((e) => e.id),
+    ['x:ab12cd34', 'x:yy88yy88'],
+    'unknown templates/parts, bad ids and places dropped',
+  );
+  const many = Array.from({ length: 20 }, (_, i) => ({ ...badge, id: `x:id${String(i).padStart(4, '0')}` }));
+  assert.equal(p.readGraphic({ ...base, extras: many }, '1:1').extras.length, p.POSTER_EXTRAS_MAX);
+  const doc = { ...base, aspect: '1:1' };
+  assert.equal('extras' in p.graphicOf({ ...doc, extras: [] }), false);
+  const round = p.readGraphic(JSON.stringify(p.graphicOf({ ...doc, extras: g.extras })), '1:1');
+  assert.deepEqual(round.extras, g.extras, 'round-trips through the stored JSON');
+  // the pasted part is drawn as its own template with only that part (font/style of that template)
+  const sub = p.extraDoc({ ...doc, extras: g.extras, colors: { title: '#ffffff' } }, g.extras[0]);
+  assert.equal(sub.template, 'perks');
+  assert.deepEqual(Object.keys(sub.items), ['badge']);
+  assert.equal(sub.hidden.includes('badge'), false);
+  assert.equal(sub.hidden.length, p.templateOf('perks').sections.length - 1);
+  assert.deepEqual(sub.extras, [], 'no nesting');
+  assert.equal(sub.palette, 'sky', 'follows the poster main colour');
+  assert.equal(sub.font, undefined, 'the source design default font');
 });
 
 test('poster access (27 Nov): superadmin, Tae Morestudio and Buzz pet food only', () => {

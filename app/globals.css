@@ -4184,6 +4184,62 @@ dialog.audit-dialog {
 .poster-template-options .option.active {
   padding-right: var(--space-12);
 }
+/* การ์ดแบบ + ปุ่ม คัดลอกชิ้น (30 พ.ย.): เปิดดูแบบนั้นแบบเดียว เลือกชิ้นไปวาง · ปุ่มลอยมุมซ้ายบนของรูปตัวอย่าง (ติ๊กอยู่ขวา) */
+.poster-tpl {
+  position: relative;
+  display: flex;
+}
+.poster-tpl > .option {
+  width: 100%;
+}
+.poster-tpl-peek {
+  position: absolute;
+  top: var(--space-14);
+  left: var(--space-14);
+  z-index: 1;
+  padding: 3px 9px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-full);
+  background: var(--float-bg);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.poster-tpl-peek:hover {
+  border-color: var(--ink);
+}
+/* หน้าต่างเลือกชิ้นจากแบบ: รูปแบบที่สัดส่วนโปสเตอร์ แตะชิ้นเพื่อเลือก */
+.poster-picker {
+  width: min(480px, calc(100vw - 32px));
+}
+.poster-picker canvas {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: min(60vh, 560px);
+  margin: var(--space-12) auto;
+  border-radius: var(--r-image);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* ชิ้นที่วางจากแบบอื่น: ชื่อ + ที่มา + เอาออก แล้วช่องคำของชิ้นนั้น */
+.poster-extra {
+  margin-top: var(--space-8);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--hairline-soft);
+}
+.poster-extra-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+.poster-extra-head small {
+  color: var(--mute);
+}
+.poster-extra-head .chip {
+  margin-left: auto;
+}
 .poster-template-options .option.active::after {
   top: var(--space-12);
   right: var(--space-14);
