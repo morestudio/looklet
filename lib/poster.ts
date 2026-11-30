@@ -357,6 +357,26 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
   },
   // เปิดร้าน + มินิคอนเสิร์ต (ผู้ใช้ 27 พ.ย. จากโปสเตอร์ GRAND OPENING เลลมิตร บางแสน): หัวข้อตัวหนาขยายกว้าง + คำบาง
   // · หัวข้อซ้าย + รายชื่อศิลปิน · วันที่ขาวขอบเข้มขวา · เวลาตัวโต · คำเชิญ · ป้ายคู่พื้นเข้ม · ติดต่อ · โลโก้ชื่อร้าน
+  // หัวข้อขอบขาว + การ์ดสมุด (ผู้ใช้ 30 พ.ย. ให้บัญชี Buzz pet food จากโพสต์ Buzz Beyond Cat 1:1): โลโก้มุมขวาบน
+  // · หัวข้อสองบรรทัดตัวหนาขอบขาว · การ์ดกระดาษสมุดมีรูเจาะและเทปด้านล่าง
+  {
+    id: 'notecard',
+    group: 'ecommerce',
+    alsoIn: 'food',
+    defaultFont: 'retro',
+    defaultEffect: 'clean',
+    name: 'หัวข้อขอบขาว + การ์ดสมุด',
+    note: 'หัวข้อสองบรรทัดตัวหนาขอบขาว โลโก้มุมขวา การ์ดกระดาษสมุดด้านล่าง · สีฟ้าใสตามงาน Buzz Beyond',
+    zones: ['top', 'bottom'],
+    sections: ['kicker', 'title', 'sub'],
+    fields: [
+      { id: 'kicker', label: 'แบรนด์', sample: 'BUZZ', max: 16 },
+      { id: 'accent', label: 'บรรทัดบนหัวข้อ', sample: 'เพิ่มความหลากหลายให้มื้ออาหาร', max: 40 },
+      { id: 'title', label: 'หัวข้อ', sample: 'ลองเลือก Buzz Beyond Cat', max: 32 },
+      { id: 'sub', label: 'การ์ดสมุด', sample: 'มีให้เลือกถึง 5 รสชาติ', max: 36 },
+      { id: 'footer', label: 'บรรทัดที่ 2 ในการ์ด', sample: 'พร้อมผักและผลไม้ 5 สี', max: 40 },
+    ],
+  },
   // สินค้า + จุดเด่น (ผู้ใช้ 30 พ.ย. ให้บัญชี Buzz pet food จากโพสต์ Magic Meal 1:1): แบรนด์ + มงกุฎ · บรรทัดไทย
   // · ชื่อสินค้าตัวโลโก้ · หัวข้อ · ป้ายกลมสองอัน · แถบจุดเด่นสามแถบมีไอคอน · คำชี้มีลูกศร · " / " ในช่อง = ขึ้นบรรทัดใหม่
   {
@@ -1199,6 +1219,8 @@ export const POSTER_PALETTES: PosterPalette[] = [
   { id: 'berry', name: 'ชมพูสดใส', ink: '#261620', accent: '#E85D88', accentInk: '#FFFFFF', paper: '#FFF2F6' },
   // ม่วงอ่อน ตัวกรมท่า (30 พ.ย. ตามโพสต์ Buzz Magic Meal)
   { id: 'lavender', name: 'ม่วงลาเวนเดอร์', ink: '#1E2A3A', accent: '#7B61D9', accentInk: '#FFFFFF', paper: '#F3F0FD' },
+  // ฟ้าใส ตัวน้ำเงินเข้ม (30 พ.ย. ตามโพสต์ Buzz Beyond Cat)
+  { id: 'sky', name: 'ฟ้าใส', ink: '#163A6E', accent: '#3B8FE0', accentInk: '#FFFFFF', paper: '#EEF6FD' },
 ];
 // สีที่ผู้ใช้เลือกเอง (ผู้ใช้ 24 พ.ย.): palette = '#rrggbb' = สีหลัก · สีอื่นของชุดคิดจากสีนี้
 // ตัวอักษรบนสีหลัก = ขาว เว้นแต่สีสว่าง (luminance > 0.35) ใช้เกือบดำ: ตรงกับชุดสีสำเร็จรูปทุกชุด

@@ -1670,6 +1670,28 @@ test('perks template (30 Nov, Buzz pet food): parts, lavender colours, icons fro
   assert.equal(d.perkIconOf('ส่งฟรีทั่วประเทศ'), 'check');
 });
 
+test('notecard template (30 Nov, Buzz pet food): logo, outlined headline, notebook card, sky colours', () => {
+  const { app } = setup();
+  const p = app('lib/poster.ts');
+  const tpl = p.templateOf('notecard');
+  assert.equal(tpl.id, 'notecard');
+  assert.deepEqual([...tpl.sections], ['kicker', 'title', 'sub']);
+  assert.deepEqual(
+    tpl.fields.map((f) => f.id),
+    ['kicker', 'accent', 'title', 'sub', 'footer'],
+  );
+  assert.equal(p.resolvedFontId({ template: 'notecard' }), 'retro');
+  const sky = p.paletteFrom('sky');
+  assert.equal(sky.ink, '#163A6E', 'navy text like the Beyond post');
+  const place = { x: 0.5, y: 0.2, w: 0.9, size: 1, align: 'center' };
+  const g = p.readGraphic(
+    { template: 'notecard', place, items: {}, palette: 'sky', texts: p.sampleTexts(tpl), hidden: ['kicker'] },
+    '1:1',
+  );
+  assert.equal(g.palette, 'sky');
+  assert.deepEqual(g.hidden, ['kicker'], 'the logo can be deleted on its own');
+});
+
 test('poster access (27 Nov): superadmin, Tae Morestudio and Buzz pet food only', () => {
   const { app } = setup();
   const { canUsePoster } = app('lib/account.ts');
