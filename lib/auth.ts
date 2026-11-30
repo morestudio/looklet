@@ -23,7 +23,10 @@ export type Role = 'superadmin' | 'customer';
 export const roleOf = (claims: JwtPayload | null | undefined): Role =>
   appMeta(claims)?.role === 'superadmin' ? 'superadmin' : 'customer';
 // หน้าโปสเตอร์ (ต้นแบบ): superadmin + บัญชีในรายการนี้ (ผู้ใช้ 27 พ.ย.: เพิ่ม Tae Morestudio) · ใช้ใน proxy.ts, canUsePoster, /api/me
-export const POSTER_ACCOUNTS = ['23c15a27-89f5-4309-9d97-a089c76fc898']; // Tae Morestudio (บัญชีโค้ดเชิญ)
+export const POSTER_ACCOUNTS = [
+  '23c15a27-89f5-4309-9d97-a089c76fc898', // Tae Morestudio (บัญชีโค้ดเชิญ)
+  '1cea0b35-ea26-4c83-9b0c-6262942ac917', // Buzz pet food (บัญชีโค้ดเชิญ, 30 พ.ย.)
+];
 export const posterAllowed = (role: Role, id: string | undefined) =>
   role === 'superadmin' || (!!id && POSTER_ACCOUNTS.includes(id));
 // how an account signs in (code or email) is not stored here: accounts.code says it (null = email + password)
