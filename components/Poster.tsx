@@ -28,7 +28,17 @@ import { AccountMenu } from './AuthForm';
 import LookArt from './LookArt';
 import SceneArt from './SceneArt';
 import { IconBag, IconDownload, IconEdit, IconFrame, IconScene, IconSparkle } from './icons';
-import { AddCard, Brand, ChipGroup, GalleryLink, PageSwitch, Section, TokenUsage } from './ui';
+import {
+  AddCard,
+  Brand,
+  ChipGroup,
+  DeleteButton,
+  GalleryLink,
+  PageSwitch,
+  RemoveImageDialog,
+  Section,
+  TokenUsage,
+} from './ui';
 import { api, canvasJpeg, jpegBase64, loadImg, saveImageFile, thumbSrc, toWebImage } from '@/lib/browser';
 import { failText } from '@/lib/errors';
 import { forgetColor, rememberColor, useSavedColors } from '@/lib/poster-colors';
@@ -83,6 +93,7 @@ import {
 } from '@/lib/poster';
 import type { Mask, Work } from '@/lib/cutout';
 import {
+  baseCanvas,
   checkAreas,
   drawGraphic,
   graphicBounds,
@@ -257,9 +268,18 @@ type Shot = {
   key: string;
   graphic: PosterGraphic | null;
   first: PosterGraphic | null;
+  kept?: boolean; // เก็บจากเวทีโดยไม่ใช้ AI (30 พ.ย.): ไม่มีที่ที่ AI เว้นไว้ ย้ายกราฟิกได้ไม่ต้องเตือน
 };
 // graphic = กราฟิกที่ติดกับภาพนั้น (null = ภาพเก่าที่ยังไม่มี: ใช้กราฟิกที่เปิดอยู่)
-type Past = { src: string; key: string; caption: string; graphic: PosterGraphic | null; first: PosterGraphic | null };
+type Past = {
+  src: string;
+  key: string;
+  caption: string;
+  graphic: PosterGraphic | null;
+  first: PosterGraphic | null;
+  kept?: boolean;
+  inGallery?: boolean; // อยู่ในแกลลอรี่ด้วย = ลบจากแถบนี้แค่เอาออก ไม่ลบไฟล์
+};
 type LibraryResult = {
   src: string;
   page?: string;
@@ -268,6 +288,8 @@ type LibraryResult = {
   posterLayout?: string;
   posterGraphic?: string;
   posterGraphicFirst?: string; // กราฟิกตอนสร้าง (เก็บตอนแก้ครั้งแรก, /api/update)
+  posterKept?: boolean; // เก็บจากเวทีโดยไม่ใช้ AI (/api/poster/keep)
+  inGallery?: boolean;
 };
 
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
@@ -576,7 +598,8 @@ export default function Poster() {
   const shown = shot && sameRatio(shot.img, doc.aspect) ? shot : null;
   // ย้ายกราฟิก/เปลี่ยนสัดส่วนหลังสร้าง = ที่ว่างในภาพอาจไม่ตรงกับกราฟิกแล้ว
   // ลบชิ้น/ย่อ = ยังอยู่ในที่ที่ AI เว้นไว้ ไม่เตือน (ผู้ใช้ 25 พ.ย.)
-  const stale = !!shown && !layoutFits(shown.key, key ?? (areas && generationKey(doc.aspect, areas, '', '')));
+  const stale =
+    !!shown && !shown.kept && !layoutFits(shown.key, key ?? (areas && generationKey(doc.aspect, areas, '', '')));
   // กราฟิกบนภาพที่ดูอยู่ต่างจากที่เก็บกับภาพนั้น = ยังไม่ได้บันทึก (ส่งเมื่อหยุดแก้ 0.6 วิ)
   const onShot = shown ? JSON.stringify(readGraphic(graphicOf(doc))) : '';
   const unsavedText = shown && onShot !== 'null' && onShot !== JSON.stringify(shown.graphic) ? onShot : '';
@@ -706,6 +729,8 @@ export default function Poster() {
               caption: r.caption ?? '',
               graphic: readGraphic(r.posterGraphic, keyAspect(r.posterLayout ?? '') || '4:5'),
               first: readGraphic(r.posterGraphicFirst ?? r.posterGraphic, keyAspect(r.posterLayout ?? '') || '4:5'),
+              kept: r.posterKept === true,
+              inGallery: r.inGallery === true,
             })),
         );
       })
@@ -959,6 +984,7 @@ export default function Poster() {
       key: next.key,
       graphic: next.graphic ?? readGraphic(graphicOf(doc)),
       first: next.first,
+      kept: next.kept,
     });
     setDoc((d) => {
       // ชิ้นที่ลบเป็นของภาพนั้นเท่านั้น (ผู้ใช้ 25 พ.ย.): ภาพที่ไม่ได้ลบอะไรไม่มี key -> ต้องล้างของภาพก่อนหน้าเอง
@@ -1077,6 +1103,73 @@ export default function Poster() {
     } catch (err) {
       console.warn('ดาวน์โหลดไม่สำเร็จ', err);
       toast.error(failText('ดาวน์โหลด', err));
+    }
+  }
+
+  // เก็บภาพนี้ ไม่ใช้ AI (ผู้ใช้ 30 พ.ย.: เลือกฉาก + กราฟิกแล้วบางทีไม่อยากสร้าง แต่อยากเก็บไว้ในแถบภาพที่สร้างแล้ว)
+  // ภาพพื้น = ที่เห็นบนเวที (รูปทั้งรูป / รูปฉากของฉัน / สีของฉาก + ตัวหลักที่ตัดแล้ว ณ ที่ที่วาง ตัดใหม่ที่ความละเอียดเต็ม)
+  // ไม่มีตัวหนังสือในภาพ: กราฟิกเก็บคู่กับภาพ แก้ต่อ/ดาวน์โหลด/ลบได้เหมือนภาพจาก AI · ฟรี ไม่นับโทเคน
+  const canKeep = !!wholePhoto || (doc.bg.kind === 'photo' && !!bgPhoto) || placed.length > 0;
+  async function keepImage() {
+    if (!canKeep) return toast.warn('เพิ่มรูปของคุณก่อน: รูปตัวหลักในขั้นที่ 1 หรือรูปฉากของฉันในขั้นที่ 2');
+    if (cutBusy) return toast.warn('รอตัดพื้นหลังรูปตัวหลักให้เสร็จก่อน');
+    flushGraphic();
+    rememberColor(doc.palette);
+    const graphic = readGraphic(graphicOf(doc)) ?? graphicOf(doc);
+    const at = generationKey(doc.aspect, areas ?? [], 'kept', bgId || 'kept');
+    setBusy('กำลังเก็บภาพ...');
+    try {
+      const lib = placed.length ? await import('@/lib/cutout') : null;
+      const sharp = placed.map((p) => {
+        const q = pieces.find((x) => x.id === p.id);
+        const full = lib && q?.work && q.mask ? lib.cutFull(q.photo.img, q.work, q.mask) : null;
+        return full ? { ...p, image: full } : p;
+      });
+      const cv = baseCanvas(doc.aspect, draftBackdrop, sharp, 2160);
+      // ไม่เกิน ~3 MB (request ของ Vercel ไม่เกิน 4.5 MB): ลดคุณภาพทีละขั้นจนพอดี
+      let image = '';
+      for (const q of [0.92, 0.85, 0.78, 0.7]) {
+        image = cv.toDataURL('image/jpeg', q).split(',')[1];
+        if (image.length <= 3_900_000) break;
+      }
+      const res = await api<{ src: string; caption: string }>('/api/poster/keep', {
+        aspect: doc.aspect,
+        image,
+        key: at,
+        graphic,
+      });
+      const img = await loadImg(res.src);
+      draft.current = doc;
+      setShot({ src: res.src, img, key: at, graphic, first: graphic, kept: true });
+      setSelected(null);
+      setPast((list) => [
+        { src: res.src, key: at, caption: res.caption, graphic, first: graphic, kept: true },
+        ...list,
+      ]);
+    } catch (err) {
+      console.warn('เก็บภาพไม่สำเร็จ', err);
+      toast.error(failText('เก็บภาพ', err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // ลบภาพในแถบภาพที่สร้างแล้ว (ผู้ใช้ 30 พ.ย.): ยืนยันก่อน (RemoveImageDialog แบบหน้าอื่น) · อยู่ในแกลลอรี่ด้วย = แค่เอาออกจากแถบ
+  // ภาพที่เปิดดูอยู่ = กลับไปงานใหม่ (ไม่บันทึกกราฟิกที่ค้างลงภาพที่ลบ)
+  const [removing, setRemoving] = useState<string | null>(null);
+  async function removePast(src: string) {
+    const permanent = !past.find((p) => p.src === src)?.inGallery;
+    if (pending.current?.src === src) pending.current = null;
+    try {
+      await api('/api/delete', { src, from: 'history', permanent });
+    } catch (err) {
+      return toast.error(failText(permanent ? 'ลบ' : 'เอาออก', err));
+    }
+    setPast((list) => list.filter((p) => p.src !== src));
+    if (shot?.src === src) {
+      setShot(null);
+      setSelected(null);
+      if (draft.current) setDoc(draft.current);
     }
   }
 
@@ -2015,6 +2108,16 @@ export default function Poster() {
             >
               <IconDownload /> ดาวน์โหลด
             </button>
+            {!shown && (
+              <button
+                className="btn btn-secondary tool"
+                disabled={busy !== null || !canKeep}
+                title="เก็บภาพบนเวทีไว้ในภาพที่สร้างแล้ว ไม่ใช้ AI ไม่เสียโทเคน · แก้กราฟิก ดาวน์โหลด หรือลบทีหลังได้"
+                onClick={() => void keepImage()}
+              >
+                เก็บภาพนี้ (ไม่ใช้ AI)
+              </button>
+            )}
             {canRevert && (
               <button
                 className="btn btn-secondary tool"
@@ -2055,21 +2158,39 @@ export default function Poster() {
                   <span>รูปใหม่</span>
                 </button>
                 {past.map((p) => (
-                  <button
-                    key={p.src}
-                    type="button"
-                    className={shot?.src === p.src ? 'active' : undefined}
-                    title={p.caption}
-                    onClick={() => void pickPast(p)}
-                  >
-                    <img src={thumbSrc(p.src)} alt={p.caption} loading="lazy" decoding="async" />
-                  </button>
+                  <div className="deletable" key={p.src}>
+                    <button
+                      type="button"
+                      className={shot?.src === p.src ? 'active' : undefined}
+                      title={p.caption}
+                      onClick={() => void pickPast(p)}
+                    >
+                      <img src={thumbSrc(p.src)} alt={p.caption} loading="lazy" decoding="async" />
+                    </button>
+                    <DeleteButton
+                      title={p.inGallery ? 'เอาออกจากภาพที่สร้างแล้ว' : 'ลบภาพนี้ถาวร'}
+                      onClick={() => setRemoving(p.src)}
+                    />
+                  </div>
                 ))}
               </div>
             </>
           )}
         </section>
       </div>
+      {removing && (
+        <RemoveImageDialog
+          from="history"
+          inOtherPlace={!!past.find((p) => p.src === removing)?.inGallery}
+          pageName="โปสเตอร์"
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => {
+            const src = removing;
+            setRemoving(null);
+            void removePast(src);
+          }}
+        />
+      )}
     </div>
   );
 }

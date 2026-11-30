@@ -5844,12 +5844,16 @@ function drawMarquee(ctx: Ctx, W: number, H: number, r: Rect, px: number) {
 // AI สร้างทั้งภาพใหม่จากผังนี้ โดยคงตำแหน่ง + ขนาดตัวหลัก (ทดสอบ 29 ต.ค.: บอกขนาดเป็นคำ/รูปไกด์ AI ไม่ทำตาม · ภาพวางผังทำตาม)
 // subjects เรียงจากหลังไปหน้า (ชิ้นหลังสุดวาดทับ = อยู่หน้า เหมือนบนเวที)
 export function layoutImage(aspect: string, backdrop: Backdrop, subjects: Placed[], longSide = 1024) {
+  return baseCanvas(aspect, backdrop, subjects, longSide).toDataURL('image/jpeg', 0.9).split(',')[1];
+}
+// ภาพบนเวทีโดยไม่มีกราฟิก (ฉาก/รูปของผู้ใช้ + ตัวหลัก ณ ที่ที่วาง) · ใช้ทั้งภาพวางผังให้ AI และเก็บภาพไม่ใช้ AI (30 พ.ย.)
+export function baseCanvas(aspect: string, backdrop: Backdrop, subjects: Placed[], longSide: number) {
   const { w, h } = posterSize(aspect, longSide);
   const cv = makeCanvas(w, h);
   const ctx = cv.getContext('2d')!;
   drawBackdrop(ctx, w, h, backdrop);
   for (const p of subjects) drawPlaced(ctx, w, h, p);
-  return cv.toDataURL('image/jpeg', 0.9).split(',')[1];
+  return cv;
 }
 
 // ตัวหลักที่ตัดแล้วบนพื้นขาว (รายละเอียดเต็มให้ AI · ในภาพวางผังอาจเล็ก)

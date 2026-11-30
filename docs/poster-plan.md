@@ -110,6 +110,8 @@ or much typing.
   name as a logo. Colours follow the main colour (choose a blue for the reference's look).
 - **Your own picture, no AI (user, 30 Nov).** ไม่ตัดพื้นหลัง shows the whole photo (its own background included) as the
   poster picture; put the graphic on it and press ดาวน์โหลด: free, no AI. Not saved in ภาพที่สร้างแล้ว.
+- **Keep without AI + delete (user, 30 Nov).** เก็บภาพนี้ (ไม่ใช้ AI) saves the stage picture into ภาพที่สร้างแล้ว with
+  its graphic (free); each image there has a × to delete it.
 - **Centre guides (user, 30 Nov).** Dragging a part or a subject near the middle snaps it to the poster's centre and
   shows a dashed centre line; nothing is added to the poster.
 - **No text limit (user, 30 Nov).** The graphic's text boxes no longer have a per-box character limit (only a
