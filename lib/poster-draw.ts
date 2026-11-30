@@ -255,7 +255,7 @@ function textEl(ctx: Ctx, raw: string, o: TextOpts): El | null {
             const ox = d * 0.85;
             const oy = d * 1.1;
             if (d === depth) c.strokeText(line, ox, oy);
-            c.fillText(line, ox, oy);
+            shadeText(c, line, ox, oy);
           }
           c.strokeStyle = lightFill ? pal.ink : '#FFFFFF';
           c.lineWidth = s * 0.15;
@@ -1544,7 +1544,7 @@ function flashHeroEl(
           const ox = k * 0.85;
           const oy = k * 1.15;
           if (k === steps) c.strokeText(fit.lines[0], cx + ox, cy + oy);
-          c.fillText(fit.lines[0], cx + ox, cy + oy);
+          shadeText(c, fit.lines[0], cx + ox, cy + oy);
         }
         c.strokeStyle = '#FFFFFF';
         c.lineWidth = Math.max(2, s * 0.11);
@@ -1584,7 +1584,7 @@ function flashHeroEl(
       } else {
         const off = s * 0.07;
         c.fillStyle = pal.ink;
-        c.fillText(fit.lines[0], cx + off, cy + off);
+        shadeText(c, fit.lines[0], cx + off, cy + off);
         c.lineWidth = Math.max(2, s * 0.065);
         c.strokeStyle = pal.ink;
         c.strokeText(fit.lines[0], cx, cy);
@@ -5644,6 +5644,37 @@ export function separateItems(doc: PosterDoc, family: FontArg): PosterDoc['items
 // วาดกราฟิกทับภาพ · checks = ผลตรวจพื้นใต้แต่ละชิ้น -> สีตัวอักษร (เข้ม/ขาว) · ไม่มีพื้นรองหลังกราฟิก (ผู้ใช้ 20 พ.ย.)
 // layer: 'back' = เฉพาะชิ้นหลังตัวหลัก · 'front' = ที่เหลือ · ไม่ระบุ = ทั้งหมด (แผนผังให้ AI)
 export type Checks = Partial<Record<SectionId, ZoneCheck>>;
+// ---------- สีตัวอักษรที่ผู้ใช้เลือก (ผู้ใช้ 30 พ.ย. "change just font color") ----------
+// ระหว่างวาดชิ้นที่มีสีของตัวเอง ทุก fillText ใช้สีนั้น (ตัวไล่สีด้วย) · ขอบ เงา กล่อง ป้าย ไอคอน = เหมือนเดิม
+// แบบกราฟิกวาดตัวอักษรหลายสิบที่ จึงเปลี่ยนตอนวาด (ไม่ต้องแก้ทุกแบบ) · ชั้นเงาของตัวนูน/เงาเยื้องวาดผ่าน shadeText = ไม่เปลี่ยน
+let shading = 0;
+function shadeText(c: Ctx, s: string, x: number, y: number) {
+  shading++;
+  try {
+    c.fillText(s, x, y);
+  } finally {
+    shading--;
+  }
+}
+function textColored(c: Ctx, color: string): Ctx {
+  const fillText = (s: string, x: number, y: number, mw?: number) => {
+    const draw = () => (mw === undefined ? c.fillText(s, x, y) : c.fillText(s, x, y, mw));
+    if (shading) return draw();
+    const prev = c.fillStyle;
+    c.fillStyle = color;
+    draw();
+    c.fillStyle = prev;
+  };
+  return new Proxy(c, {
+    get(t, prop) {
+      if (prop === 'fillText') return fillText;
+      const v = Reflect.get(t, prop, t);
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+    set: (t, prop, value) => Reflect.set(t, prop, value, t),
+  });
+}
+
 export function drawGraphic(
   ctx: Ctx,
   W: number,
@@ -5673,12 +5704,14 @@ export function drawGraphic(
   const inks = Object.fromEntries(
     Object.entries(checks ?? {}).flatMap(([id, c]) => (c?.ink === 'light' ? [[id, '#FFFFFF']] : [])),
   ) as Partial<Record<SectionId, string>>;
+  const colors = guide ? {} : (doc.colors ?? {}); // แผนผังให้ AI = ตัวเข้มตามเดิม
   for (const g of layoutGraphic(ctx, W, H, doc, family, inks, guide)) {
     if (layer && g.behind !== (layer === 'back')) continue;
     ctx.save();
     ctx.translate(g.bx, g.by);
     ctx.scale(g.scale, g.scale);
-    g.el.draw(ctx, 0, 0);
+    const color = colors[g.id];
+    g.el.draw(color ? textColored(ctx, color) : ctx, 0, 0);
     ctx.restore();
   }
 }

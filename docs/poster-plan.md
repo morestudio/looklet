@@ -110,6 +110,8 @@ or much typing.
   name as a logo. Colours follow the main colour (choose a blue for the reference's look).
 - **Your own picture, no AI (user, 30 Nov).** ไม่ตัดพื้นหลัง shows the whole photo (its own background included) as the
   poster picture; put the graphic on it and press ดาวน์โหลด: free, no AI. Not saved in ภาพที่สร้างแล้ว.
+- **Font colour (user, 30 Nov).** สีตัวอักษร under สี: recolour only the letters of the selected part (or all parts);
+  main colour, AI background, boxes and badges stay.
 - **Outlined headline + notebook card (user, 30 Nov, for Buzz pet food).** หัวข้อขอบขาว + การ์ดสมุด, modelled on the
   Buzz Beyond Cat post: logo top right, two-line headline with a thick white outline, notebook-paper card with punched
   holes and yellow tape at the bottom. New ready-made colour ฟ้าใส gives the post's look.

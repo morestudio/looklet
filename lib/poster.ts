@@ -1507,6 +1507,9 @@ export type PosterDoc = {
   extra: string; // สั่งเพิ่มเติม (ผู้ใช้ 23 พ.ย.) ส่งเข้าพรอมต์ตามที่พิมพ์ ไม่เกิน POSTER_EXTRA_MAX
   look?: PosterLook; // สไตล์ภาพ (25 พ.ย.) ไม่มี = ภาพถ่าย
   hidden?: SectionId[]; // ชิ้นของกราฟิกที่ลบออก (ผู้ใช้ 25 พ.ย.) ไม่วาด ไม่เว้นที่ให้ · คำยังเก็บไว้ เอากลับได้
+  // สีตัวอักษรที่ผู้ใช้เลือกเอง ทีละชิ้น (ผู้ใช้ 30 พ.ย. "change just font color"): '#rrggbb' · ไม่มี = สีตามแบบ/ชุดสี
+  // เปลี่ยนแค่ตัวอักษร (ขอบ เงา กล่อง ป้าย สีหลัก/พื้นหลัง AI เหมือนเดิม)
+  colors?: Partial<Record<SectionId, string>>;
   palette: string;
   texts: Partial<Record<FieldId, string>>;
   bg: PosterBackground;
@@ -1546,7 +1549,7 @@ export function layoutFits(made: string, now: string | null) {
 // เก็บใน meta.posterGraphic (JSON) ตอนสร้าง (app/api/poster) · แก้บนภาพนั้นทีหลัง = เก็บทับกับภาพนั้น (/api/update, ผู้ใช้ 24 พ.ย.)
 export type PosterGraphic = Pick<
   PosterDoc,
-  'template' | 'font' | 'effect' | 'place' | 'items' | 'palette' | 'texts' | 'hidden'
+  'template' | 'font' | 'effect' | 'place' | 'items' | 'palette' | 'texts' | 'hidden' | 'colors'
 >;
 export const graphicOf = (d: PosterDoc): PosterGraphic => ({
   template: d.template,
@@ -1557,6 +1560,7 @@ export const graphicOf = (d: PosterDoc): PosterGraphic => ({
   palette: d.palette,
   texts: d.texts,
   ...(d.hidden?.length ? { hidden: d.hidden } : {}),
+  ...(d.colors && Object.keys(d.colors).length ? { colors: d.colors } : {}),
 });
 export const GRAPHIC_MAX = 4000;
 // ค่าที่ไม่รู้จัก (แบบ/สี/ตำแหน่ง) = null · คำยาวเกินตัดตาม max ของช่อง · ช่องที่แบบนั้นไม่มีทิ้งไป
@@ -1594,6 +1598,13 @@ export function readGraphic(v: unknown, aspect = '4:5'): PosterGraphic | null {
   // ชิ้นที่ลบ (25 พ.ย.): เฉพาะชิ้นที่แบบนี้มี เรียงตามแบบ · ไม่มี = ไม่ใส่ key (กราฟิกเก่าอ่านได้เหมือนเดิมทุกตัวอักษร)
   const rawHidden = Array.isArray(o.hidden) ? o.hidden : [];
   const hidden = tpl.sections.filter((id) => rawHidden.includes(id));
+  // สีตัวอักษรทีละชิ้น (30 พ.ย.): เฉพาะชิ้นที่แบบนี้มี สี '#rrggbb' (ตัวเล็ก) · ไม่มี = ไม่ใส่ key
+  const rawColors = (o.colors && typeof o.colors === 'object' ? o.colors : {}) as Record<string, unknown>;
+  const colors: Partial<Record<SectionId, string>> = {};
+  for (const id of tpl.sections) {
+    const c = rawColors[id];
+    if (typeof c === 'string' && CUSTOM_COLOR.test(c)) colors[id] = c.toLowerCase();
+  }
   const font = isPosterFont(o.font) ? o.font : undefined;
   const effect = isPosterEffect(o.effect) ? o.effect : undefined;
   return {
@@ -1605,6 +1616,7 @@ export function readGraphic(v: unknown, aspect = '4:5'): PosterGraphic | null {
     palette: pal.id,
     texts,
     ...(hidden.length ? { hidden } : {}),
+    ...(Object.keys(colors).length ? { colors } : {}),
   };
 }
 
